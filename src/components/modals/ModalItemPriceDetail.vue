@@ -166,7 +166,7 @@ const priceChartDataset = computed(() => {
 // #region 价格历史
 const getLogShowTypeName = (type: logShowType) => {
   if (type === 'all') {
-    return t('item.price.detail_table.show_all')
+    return t('common.all')
   } else if (type === 'hq') {
     return t('item.price.detail_table.show_hq')
   } else if (type === 'nq') {

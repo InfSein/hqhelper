@@ -1594,7 +1594,7 @@ const filterOptions = computed(() => {
   return [
     {
       value: -1,
-      label: t('workflow.notebook_filter.all'),
+      label: t('common.all'),
       iconUrl: '',
       count: totalCount,
     },

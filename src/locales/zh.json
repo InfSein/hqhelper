@@ -1240,7 +1240,8 @@
     "copy_item_en_name": "复制英文名",
     "optional": "可选",
     "submit": "提交",
-    "buy": "购买"
+    "buy": "购买",
+    "all": "全部"
   },
   "contact_us": {
     "feedback": {
@@ -1681,7 +1682,6 @@
         "intro": "查看详表",
         "loading": "正在获取物品价格……",
         "title": "物品价格详表",
-        "show_all": "全部",
         "show_hq": "只看HQ",
         "show_nq": "只看NQ",
         "group_selectitem": "选择道具",
@@ -2793,9 +2793,6 @@
     },
     "custom_list": {
       "join_list": "将此清单加入到工作流"
-    },
-    "notebook_filter": {
-      "all": "全部"
     },
     "notebook_starred": {
       "title": "已收藏配方",

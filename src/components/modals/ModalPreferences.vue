@@ -716,6 +716,13 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                   label: '中国',
                   children: [
                     {
+                      value: 'g_cnall',
+                      label: t('common.all'),
+                      children: [
+                        { label: t('common.all'), value: '中国' }
+                      ]
+                    },
+                    {
                       value: 'g_陆行鸟',
                       label: '陆行鸟',
                       children: dealSimOptions([
@@ -757,6 +764,13 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                   label: '日本',
                   children: [
                     {
+                      value: 'g_cnall',
+                      label: t('common.all'),
+                      children: [
+                        { label: t('common.all'), value: 'Japan' }
+                      ]
+                    },
+                    {
                       value: 'g_Elemental',
                       label: 'Elemental',
                       children: dealSimOptions([
@@ -791,6 +805,13 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                   label: 'North-America',
                   children: [
                     {
+                      value: 'g_cnall',
+                      label: t('common.all'),
+                      children: [
+                        { label: t('common.all'), value: 'North-America' }
+                      ]
+                    },
+                    {
                       value: 'g_Aether',
                       label: 'Aether',
                       children: dealSimOptions([
@@ -824,6 +845,13 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                   value: 'eu',
                   label: 'Europe',
                   children: [
+                    {
+                      value: 'g_cnall',
+                      label: t('common.all'),
+                      children: [
+                        { label: t('common.all'), value: 'Europe' }
+                      ]
+                    },
                     {
                       value: 'g_Chaos',
                       label: 'Chaos',
