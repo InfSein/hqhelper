@@ -1,16 +1,20 @@
-import * as XLSX from 'xlsx'
+import type * as XLSXType from 'xlsx'
 
 import {
   XivJobs, XivGearAffixes
 } from '@/assets/data'
-import { attireAffixes, accessoryAffixes, type GearSelections, type AttireAffix, type AccessoryAffix, fixGearSelections } from "@/models/gears"
-import { getItemInfo, type ItemInfo } from './item'
-import type { StatementData } from './use-fufu-cal'
-import type { ItemPriceInfo } from '@/types/item.price'
+import { attireAffixes, accessoryAffixes, type GearSelections, type AttireAffix, type AccessoryAffix, fixGearSelections } from '@/types/game/gear'
+import { getItemInfo } from './item'
+import type { ItemInfo } from '@/types/item'
+import type { StatementData } from '@/types/core'
+import type { ItemPriceInfo } from '@/types/item/price'
 
-export const export2Excel = (
+/** 按需加载 xlsx 库，避免首屏打包体积过大 */
+const loadXlsx = () => import('xlsx')
+
+export const export2Excel = async (
   gearSelections: GearSelections,
-  statistics: any,
+  statistics: StatementData,
   tomeScriptItems: Record<number, ItemInfo[]>,
   normalGathering: ItemInfo[],
   limitedGathering: ItemInfo[],
@@ -19,17 +23,17 @@ export const export2Excel = (
   ui_lang: 'zh' | 'ja' | 'en',
   item_lang: 'zh' | 'ja' | 'en',
   t: (message: string, args?: any) => string,
-  getStatementData: (statistics: any) => StatementData,
   file_name?: string,
   item_price_map?: Record<number, ItemPriceInfo>,
   price_type?: "averagePrice" | "currentAveragePrice" | "minPrice" | "maxPrice" | "marketLowestPrice" | "marketPrice" | "purchasePrice"
 ) => {
+  const XLSX = await loadXlsx()
   const workBook = XLSX.utils.book_new()
 
   let tableData : string[][]
-  let workSheet : XLSX.WorkSheet
+  let workSheet : XLSXType.WorkSheet
 
-  const statements = getStatementData(statistics)
+  const statements = statistics
   const getItemName = (item: ItemInfo) => {
     return item[`name_${item_lang}`] || '???'
   }
@@ -40,10 +44,10 @@ export const export2Excel = (
       wch: Math.max(
         ...data.map(row => (row[colIndex] ? row[colIndex].toString().length * bit : 0))
       )
-    }));
+    }))
   }
   /** 设置样式 */
-  const setWorkSheetStyle = (ws: XLSX.WorkSheet) => {
+  const setWorkSheetStyle = (ws: XLSXType.WorkSheet) => {
     for (const cell in ws) {
       if (cell[0] === '!') continue; // 跳过非单元格属性
       const cellAddress = XLSX.utils.decode_cell(cell);
@@ -220,11 +224,10 @@ export const export2Excel = (
 
   const directMaterials = statements.materialsLv1
   directMaterials.forEach(item => {
-    const itemGroupId = statistics.lvBase[item.id]?.uc ?? 0
-    if (item.amount && itemGroupId !== 59) { // 排除水晶
+    if (item.amount && !item.isCrystal) { // 排除水晶
       tableData.push([
         getItemName(item),
-        item.amount.toString()
+        item.amount.toString(),
       ])
     }
   })
@@ -401,7 +404,8 @@ export const export2Excel = (
   
     craftTargets.forEach(item => {
       if (item.amount) {
-        let price = item_price_map[item.id][`${price_type}HQ`]
+        const qualityType = !item.hqable ? 'NQ' : 'HQ'
+        let price = item_price_map[item.id][`${price_type}${qualityType}`]
         if (price) price = Math.floor(price)
         const subtotal = price === undefined ? t('common.unknown') : (price*item.amount).toString()
         tableData.push([
@@ -431,7 +435,8 @@ export const export2Excel = (
   XLSX.writeFile(workBook, name)
 }
 
-export const importExcel = (file: File) : Promise<GearSelections> => {
+export const importExcel = async (file: File) : Promise<GearSelections> => {
+  const XLSX = await loadXlsx()
   // all fucking from ai generate, but it works
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
