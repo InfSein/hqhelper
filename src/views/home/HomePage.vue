@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import OnboardingWizard from './components/OnboardingWizard.vue'
-import MainPage from '@/views/main/HqWorkbenchPage.vue'
-import WorkflowPage from '@/views/workflow/WorkflowPage.vue'
+const OnboardingWizard = defineAsyncComponent(() => import('./components/OnboardingWizard.vue'))
+const MainPage = defineAsyncComponent(() => import('@/views/main/HqWorkbenchPage.vue'))
+const WorkflowPage = defineAsyncComponent(() => import('@/views/workflow/WorkflowPage.vue'))
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useAppModals } from '@/composables/useAppModals'

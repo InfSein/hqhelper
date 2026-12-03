@@ -1,7 +1,5 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import HomePage from '@/views/home/HomePage.vue'
-import MainPage from '@/views/main/HqWorkbenchPage.vue'
-import WorkflowPage from '@/views/workflow/WorkflowPage.vue'
 
 /* 
  * 增加路由页面时请注意：
@@ -10,8 +8,14 @@ import WorkflowPage from '@/views/workflow/WorkflowPage.vue'
 
 const routes : RouteRecordRaw[] = [
   { path: '/', component: HomePage },
-  { path: '/hqwb', component: MainPage },
-  { path: '/workflow', component: WorkflowPage },
+  {
+    path: '/hqwb',
+    component: () => import('@/views/main/HqWorkbenchPage.vue'),
+  },
+  {
+    path: '/workflow',
+    component: () => import('@/views/workflow/WorkflowPage.vue'),
+  },
   { 
     path: '/fthelper', 
     component: () => import('@/views/food-and-tinc/FoodAndTincPage.vue') 

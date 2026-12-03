@@ -2,10 +2,10 @@
 import ItemList from '@/components/item/ItemList.vue'
 import ItemButton from '@/components/item/ItemButton.vue'
 import TomeScriptButton from '@/components/TomeScriptButton.vue'
-import ModalProStatements from '@/components/modals/ModalProStatements.vue'
-import ModalCostAndBenefit from '@/components/modals/ModalCostAndBenefit.vue'
-import ModalCraftStatements from '@/components/modals/ModalCraftStatements.vue'
-import ModalImExportMain from '@/views/main/components/ModalImExportMain.vue'
+const ModalProStatements = defineAsyncComponent(() => import('@/components/modals/ModalProStatements.vue'))
+const ModalCostAndBenefit = defineAsyncComponent(() => import('@/components/modals/ModalCostAndBenefit.vue'))
+const ModalCraftStatements = defineAsyncComponent(() => import('@/components/modals/ModalCraftStatements.vue'))
+const ModalImExportMain = defineAsyncComponent(() => import('@/views/main/components/ModalImExportMain.vue'))
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'

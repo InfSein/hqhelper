@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { loadLocaleMessages } from '@/locales/i18n'
 
 export type AvailableLocale = "zh" | "en" | "ja"
 
@@ -18,26 +19,25 @@ export function useLocale() {
   // 当前语言
   const currentLocale = computed(() => locale.value as AvailableLocale)
 
-  // 切换语言
-  const setLocale = (lang: AvailableLocale) => {
+  // 切换语言（先确保目标语言包加载完成再切换）
+  const setLocale = async (lang: AvailableLocale) => {
+    try {
+      await loadLocaleMessages(lang)
+    } catch (err) {
+      console.error(`[i18n] 切换语言至 ${lang} 失败:`, err)
+      return
+    }
     if (currentLocale.value !== lang) {
       locale.value = lang
       localStorage.setItem('locale', lang)
     }
   }
 
-  // 增强版 t 函数
+  // 增强版 t 函数（单次查词，避免重复触发翻译与告警）
   const t = (message: string, args?: any): string => {
-    const rawTranslate = rawT(message)
+    let result: unknown
 
-    if (typeof rawTranslate !== 'string') {
-      console.warn(`[i18n] '${message}' resolved to a non-string`)
-      return message
-    }
-
-    let result = ''
-
-    if (typeof args === 'object') {
+    if (args !== null && typeof args === 'object') {
       result = rawT(message, args)
     } else if (args !== undefined) {
       result = rawT(message, Object.fromEntries(DEFAULT_INTERPOLATION_KEYS.map(k => [k, args])))
@@ -45,7 +45,12 @@ export function useLocale() {
       result = rawT(message)
     }
 
-    if (result === 'DONT_SHOW') result = ''
+    if (typeof result !== 'string') {
+      console.warn(`[i18n] '${message}' resolved to a non-string`)
+      return message
+    }
+
+    if (result === 'DONT_SHOW') return ''
 
     return result
   }

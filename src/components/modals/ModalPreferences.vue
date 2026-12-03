@@ -1107,7 +1107,6 @@ const onLoad = () => {
 const handleCheck = () => {
   const port = Number(formUserConfigData.value.tpd_ws_port)
   const token = formUserConfigData.value.tpd_ws_token?.trim() ?? ''
-  console.log(port, token, formUserConfigData.value)
   if (
     formUserConfigData.value.receive_third_party_data
     && (!Number.isInteger(port) || port < 1 || port > 65535 || !token)

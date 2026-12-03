@@ -129,7 +129,7 @@
         animation: loaderProgressGrow 8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards,
                    loaderProgressShimmer 4s linear infinite;
         position: relative;
-        transition: background 0.3s ease;
+        transition: width 0.25s ease, background 0.3s ease;
       }
 
       /* 进度条光效 */
@@ -208,6 +208,29 @@
         display: none;
       }
 
+      /* 加载失败后的重试按钮 */
+      .loader-retry-btn {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        padding: 6px 18px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #ffffff;
+        background: #2B4458;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: background 0.2s ease, transform 0.1s ease;
+      }
+      .loader-retry-btn:hover {
+        background: #364F7E;
+      }
+      .loader-retry-btn:active {
+        transform: scale(0.98);
+      }
+
       /* 进度条增长动画 — 快速到 70%，然后缓慢爬升到 92% */
       @keyframes loaderProgressGrow {
         0%   { width: 0%; }
@@ -281,43 +304,59 @@
       </div>
       <div class="loader-text-main" id="loader-text-main"></div>
       <div class="loader-error-detail" id="loader-error-detail"></div>
+      <button class="loader-retry-btn" id="loader-retry-btn" type="button" onclick="location.reload()"></button>
       <div class="loader-text-sub" id="loader-text-sub"></div>
     </div>
 
     <script>
-      /* i18n：优先 localStorage，回退 navigator.language，默认 zh */
+      /* i18n：优先 user_config.language_ui，其次 localStorage.locale，回退 navigator.language，默认 zh */
       (function() {
         var stored = '';
-        try { stored = localStorage.getItem('locale') || ''; } catch(e) {}
+        try {
+          var rawCfg = localStorage.getItem('user_config');
+          if (rawCfg) {
+            var parsedCfg = JSON.parse(rawCfg);
+            if (parsedCfg && parsedCfg.language_ui) stored = String(parsedCfg.language_ui);
+          }
+          if (!stored) stored = localStorage.getItem('locale') || '';
+        } catch(e) {}
         var nav = (navigator.language || '').slice(0, 2);
-        var lang = stored || nav || 'zh';
+        var lang = (stored || nav || 'zh').slice(0, 2).toLowerCase();
 
         var texts = {
           zh: {
             main: '正在加载 …',
+            loadingData: '正在加载游戏数据 …',
             sub: '太慢了？',
             link: '点此下载 HqHelper 客户端',
-            error: '加载失败'
+            error: '加载失败',
+            retry: '重新加载'
           },
           en: {
             main: 'Loading …',
+            loadingData: 'Loading game data …',
             sub: 'Too slow? ',
             link: 'Download the HqHelper client',
-            error: 'Failed to load'
+            error: 'Failed to load',
+            retry: 'Reload'
           },
           ja: {
             main: '読み込み中 …',
+            loadingData: 'ゲームデータを読み込み中 …',
             sub: '遅い？',
             link: 'HqHelper クライアントをダウンロード',
-            error: '読み込みに失敗しました'
+            error: '読み込みに失敗しました',
+            retry: '再読み込み'
           }
         };
 
         var t = texts[lang] || texts['zh'];
-        /* 将 i18n 文本暴露给错误处理使用 */
+        /* 将 i18n 文本暴露给错误处理与进度更新使用 */
         window.__loaderTexts = t;
 
         document.getElementById('loader-text-main').textContent = t.main;
+        var retryBtn = document.getElementById('loader-retry-btn');
+        if (retryBtn) retryBtn.textContent = t.retry;
         document.getElementById('loader-text-sub').innerHTML = !!window?.electronAPI
           ? ''
           : t.sub + '<a href="https://download.hqhelper.com" target="_blank" rel="noopener noreferrer">' + t.link + '</a>';
@@ -358,15 +397,33 @@
         window.__showLoaderError();
       });
 
+      /* 更新真实加载进度 */
+      window.__updateLoaderProgress = function(percent, stageText) {
+        var bar = document.getElementById('loader-progress-bar');
+        var main = document.getElementById('loader-text-main');
+        if (bar && !bar.classList.contains('is-error')) {
+          var clamped = Math.max(5, Math.min(100, Number(percent) || 0));
+          bar.style.animation = 'loaderProgressShimmer 4s linear infinite';
+          bar.style.width = clamped + '%';
+        }
+        if (main && stageText && !main.classList.contains('is-error')) {
+          main.textContent = stageText;
+        }
+      };
+
       /* 显示错误状态的函数（合并所有已收集的错误） */
       window.__showLoaderError = function() {
         var bar = document.getElementById('loader-progress-bar');
         var main = document.getElementById('loader-text-main');
         var errEl = document.getElementById('loader-error-detail');
+        var retryBtn = document.getElementById('loader-retry-btn');
         var subEl = document.getElementById('loader-text-sub');
         var t = window.__loaderTexts || { error: '加载失败' };
 
-        if (bar) bar.classList.add('is-error');
+        if (bar) {
+          bar.style.animation = 'none';
+          bar.classList.add('is-error');
+        }
         if (main) {
           main.classList.add('is-error');
           main.textContent = t.error;
@@ -374,6 +431,9 @@
         if (errEl && window.__loaderErrors.length) {
           errEl.textContent = window.__loaderErrors.join('\n\n');
           errEl.style.display = 'block';
+        }
+        if (retryBtn) {
+          retryBtn.style.display = 'inline-flex';
         }
         /* 出错后立即显示副文本（取消延迟淡入） */
         if (subEl) {

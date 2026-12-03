@@ -8,6 +8,7 @@ import AppHeader from './components/app/AppHeader.vue'
 import AppTopActions from './components/app/AppTopActions.vue'
 import { useStore } from '@/store/index'
 import { useLocale } from './locales'
+import { ensureItemDescLoaded } from '@/assets/data/loader'
 import { useAppMode } from '@/composables/useAppMode'
 import useConfig from '@/composables/useConfig'
 import { useAppModals } from '@/composables/useAppModals'
@@ -38,7 +39,7 @@ const ModalFeedbackHistory = defineAsyncComponent(() => import('@/components/mod
 
 const store = useStore()
 const { t, setLocale } = useLocale()
-const { theme } = useConfig()
+const { theme, itemLanguage } = useConfig()
 const { confirm } = useDialog(t)
 const { isMobile } = useResponsive()
 const { appMode } = useAppMode()
@@ -196,6 +197,17 @@ onMounted(async () => {
   window.addEventListener('resize', updateDraggableArea)
   // 加载背景
   appBg.value = await getAppBackground(store.userConfig.custom_background)
+  // 后台静默预载当前物品描述
+  setTimeout(() => {
+    ensureItemDescLoaded(itemLanguage.value).catch(err => {
+      console.warn('[App] 后台预载物品描述失败:', err)
+    })
+  }, 1000)
+})
+watch(itemLanguage, (newLang) => {
+  ensureItemDescLoaded(newLang).catch(err => {
+    console.warn('[App] 切换物品语言后预载物品描述失败:', err)
+  })
 })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateDraggableArea)

@@ -53,6 +53,7 @@ hqhelper/
 ├── package.json             # 依赖与脚本
 ├── public/                  # 静态资源 (图标、音频、manifest.json 等)
 ├── scripts/                 # 构建/部署脚本 (Node.js CJS)
+├── vite/                    # Vite 自定义构建插件 (split-game-data.ts)
 ├── src/
 │   ├── main.ts              # Vue 应用入口
 │   ├── App.vue              # 根组件 (主题/国际化/布局)

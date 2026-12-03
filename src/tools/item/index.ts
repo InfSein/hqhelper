@@ -21,6 +21,7 @@ import {
 } from '@/tools/game/map'
 import { deepCopy, range } from '@/tools'
 import { getImgCdnUrl } from '@/tools/game'
+import { getItemDesc } from '@/assets/data/loader'
 
 /**
  * 获取可以精选的道具映射表
@@ -155,7 +156,7 @@ export const getItemInfo = (item: `${number}` | number, amount = 0) => {
     valid: itemValid,
     amount: itemAmount
   } as ItemInfo
-  if (_item.name.length !== 3 || _item.desc.length !== 3) {
+  if (_item.name.length !== 3 || (_item.desc && _item.desc.length !== 3)) {
     console.error('[getItemInfo] 数据不符合规范:', _item)
     return itemInfo
   }
@@ -165,9 +166,9 @@ export const getItemInfo = (item: `${number}` | number, amount = 0) => {
   itemInfo.name_ja = _item.name[0]
   itemInfo.name_en = _item.name[1]
   itemInfo.name_zh = _item.name[2]
-  itemInfo.descJA = _item.desc[0]
-  itemInfo.descEN = _item.desc[1]
-  itemInfo.descZH = _item.desc[2]
+  itemInfo.descJA = _item.desc?.[0] ?? getItemDesc(itemID, 'ja')
+  itemInfo.descEN = _item.desc?.[1] ?? getItemDesc(itemID, 'en')
+  itemInfo.descZH = _item.desc?.[2] ?? getItemDesc(itemID, 'zh')
   itemInfo.classJobId = _item.jobs
   itemInfo.patch = _item.p || '???'
   itemInfo.hqable = _item.hqable

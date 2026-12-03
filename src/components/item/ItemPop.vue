@@ -20,6 +20,7 @@ import { useEorzeaTime } from '@/composables/useEorzeaTime'
 import { useResponsive } from '@/composables/useResponsive'
 import { useItemLocale } from '@/composables/useItemLocale'
 import { XivItemRemarks, XivJobs, XivUnpackedNpcs } from '@/assets/data'
+import { ensureItemDescLoaded, getItemDesc } from '@/assets/data/loader'
 import { getItemInfo } from '@/tools/item'
 import { calculateGatherThresholds } from '@/tools/item/gather'
 import type { ItemInfo } from '@/types/item'
@@ -75,16 +76,24 @@ onMounted(() => {
   }
 })
 
+const handlePopShow = (show: boolean) => {
+  if (show) {
+    ensureItemDescLoaded(itemLanguage.value).catch(err => {
+      console.warn('[ItemPop] 按需加载物品描述失败:', err)
+    })
+  }
+}
+
 const getItemDescriptions = () => {
   let description = ''
   switch (itemLanguage.value) {
     case 'ja':
-      description = props.itemInfo.descJA; break
+      description = props.itemInfo.descJA || getItemDesc(props.itemInfo.id, 'ja'); break
     case 'en':
-      description = props.itemInfo.descEN; break
+      description = props.itemInfo.descEN || getItemDesc(props.itemInfo.id, 'en'); break
     case 'zh':
     default:
-      description = props.itemInfo.descZH
+      description = props.itemInfo.descZH || getItemDesc(props.itemInfo.id, 'zh')
   }
 
   // * 处理特殊字符(好像只有E端有)
@@ -434,6 +443,7 @@ const handleOnScroll = (e: Event) => {
     :style="{
       maxWidth: popMaxWidth ?? (isMobile ? 'unset' : '290px'),
     }"
+    @update:show="handlePopShow"
   >
     <template #trigger>
       <slot />

@@ -7,6 +7,7 @@ import Components from 'unplugin-vue-components/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 import { NaiveUiResolver } from 'unplugin-vue-components/resolvers'
 import tailwindcss from '@tailwindcss/vite'
+import { splitGameDataPlugin } from './vite/split-game-data'
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -38,6 +39,7 @@ export default defineConfig({
       directoryAsNamespace: false,
     }),
     tailwindcss(),
+    splitGameDataPlugin(),
   ],
   resolve: {
     alias: {
@@ -60,6 +62,7 @@ export default defineConfig({
         assetFileNames: 'assets/[name].[hash].[ext]',
         manualChunks: {
           vendor: ['vue', 'vue-router', 'pinia'],
+          naive: ['naive-ui'],
           icons: ['@vicons/material'],
         }
       }

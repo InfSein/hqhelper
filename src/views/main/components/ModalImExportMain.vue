@@ -72,33 +72,44 @@ const handleExportExcel = async () => {
     return
   }
   exporting.value = true
-  let item_price_map : Record<number, ItemPriceInfo> | undefined = undefined
-  if (exportItemPrices.value) {
-    await updateItemPrices()
-    item_price_map = store.funcConfig.cache_item_prices
+  try {
+    let item_price_map : Record<number, ItemPriceInfo> | undefined = undefined
+    if (exportItemPrices.value) {
+      await updateItemPrices()
+      item_price_map = store.funcConfig.cache_item_prices
+    }
+    await export2Excel(
+      props.gearSelections,
+      props.statistics,
+      props.tomeScriptItems,
+      props.normalGathering,
+      props.limitedGathering,
+      props.aethersands,
+      props.crystals,
+      props.ui_lang,
+      props.item_lang,
+      t,
+      fileName.value ? fileName.value + '.xlsx' : undefined,
+      item_price_map,
+      store.funcConfig.universalis_priceType,
+    )
+  } catch (err) {
+    console.error('导出 Excel 失败:', err)
+    NAIVE_UI_MESSAGE.error(err instanceof Error ? err.message : String(err))
+  } finally {
+    exporting.value = false
   }
-  export2Excel(
-    props.gearSelections,
-    props.statistics,
-    props.tomeScriptItems,
-    props.normalGathering,
-    props.limitedGathering,
-    props.aethersands,
-    props.crystals,
-    props.ui_lang,
-    props.item_lang,
-    t,
-    fileName.value ? fileName.value + '.xlsx' : undefined,
-    item_price_map,
-    store.funcConfig.universalis_priceType,
-  )
-  exporting.value = false
 }
 
 const handleExcel = async (file: File) => {
-  const response = await importExcel(file)
-  importGearSelections.value = response
-  showConfirmImportModal.value = true
+  try {
+    const response = await importExcel(file)
+    importGearSelections.value = response
+    showConfirmImportModal.value = true
+  } catch (err) {
+    console.error('导入 Excel 失败:', err)
+    NAIVE_UI_MESSAGE.error(err instanceof Error ? err.message : String(err))
+  }
 }
 
 const handleBeforeUpload = async ({ file }: { file: UploadFileInfo }) => {

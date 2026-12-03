@@ -116,12 +116,15 @@ export const HqData = JsonHqData as {
   medicines: number[]
 }
 
-import JsonXivUnpackedItems from './unpacks/items.json'
+type ValidateJsonSchema<Expected, Actual extends Expected> = [Expected, Actual][0]
+
+import type JsonXivUnpackedItems from './unpacks/items.json'
 export interface XivUnpackedItem {
   rids: number[]
   id: number
   name: string[]
-  desc: string[]
+  /** 物品描述（构建期会拆出按语言懒加载，运行时可能为空） */
+  desc?: string[]
   icon: number
   ilv: number
   elv: number
@@ -142,7 +145,7 @@ export interface XivUnpackedItem {
   [key: string]: any
 
 }
-export const XivUnpackedItems = JsonXivUnpackedItems as Record<number, XivUnpackedItem>
+export const XivUnpackedItems: ValidateJsonSchema<Record<number, XivUnpackedItem>, typeof JsonXivUnpackedItems> = {}
 
 import JsonXivUnpackedMaps from './unpacks/maps.json'
 export interface XivUnpackedMap {
@@ -169,7 +172,7 @@ import JsonXivUnpackedPlaceNames from './unpacks/place-name.json'
  */
 export const XivUnpackedPlaceNames = JsonXivUnpackedPlaceNames as Record<number, string[]>
 
-import JsonXivUnpackedRecipes from './unpacks/recipes.json'
+import type JsonXivUnpackedRecipes from './unpacks/recipes.json'
 export interface XivUnpackedRecipe {
   num: number
   id: number
@@ -187,7 +190,7 @@ export interface XivUnpackedRecipe {
   materials: number[]
   crystals: number[]
 }
-export const XivUnpackedRecipes = JsonXivUnpackedRecipes as Record<number, XivUnpackedRecipe>
+export const XivUnpackedRecipes: ValidateJsonSchema<Record<number, XivUnpackedRecipe>, typeof JsonXivUnpackedRecipes> = {}
 
 import JsonXivUnpackedTerritories from './unpacks/territory.json'
 export const XivUnpackedTerritories = JsonXivUnpackedTerritories as Record<number, number[]>
