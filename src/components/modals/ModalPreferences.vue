@@ -711,9 +711,9 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
               ],
               type: 'cascader',
               options: [
-              {
+                {
                   value: 'chs',
-                  label: '中国',
+                  label: '国服',
                   children: [
                     {
                       value: 'g_cnall',
@@ -750,9 +750,15 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                         '豆豆柴',"水晶塔","银泪湖","太阳海岸","伊修加德","红茶川","黄金谷","月牙湾","雪松原"
                       ])
                     },
+                  ]
+                },
+                {
+                  value: 'tc',
+                  label: '繁中服',
+                  children: [
                     {
                       value: 'g_陸行鳥',
-                      label: '陸行鳥(繁中服)',
+                      label: '陸行鳥',
                       children: dealSimOptions([
                         '陸行鳥',"伊弗利特","迦樓羅","利維坦","鳳凰","奧汀","巴哈姆特","拉姆","泰坦",
                       ])
@@ -764,7 +770,7 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                   label: '日本',
                   children: [
                     {
-                      value: 'g_cnall',
+                      value: 'g_jpall',
                       label: t('common.all'),
                       children: [
                         { label: t('common.all'), value: 'Japan' }
@@ -805,7 +811,7 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                   label: 'North-America',
                   children: [
                     {
-                      value: 'g_cnall',
+                      value: 'g_naall',
                       label: t('common.all'),
                       children: [
                         { label: t('common.all'), value: 'North-America' }
@@ -846,7 +852,7 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                   label: 'Europe',
                   children: [
                     {
-                      value: 'g_cnall',
+                      value: 'g_euall',
                       label: t('common.all'),
                       children: [
                         { label: t('common.all'), value: 'Europe' }
