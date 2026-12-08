@@ -2247,7 +2247,7 @@ defineExpose({
     </div>
     <n-divider class="my-2!" />
     <div class="w-full flex">
-      <div class="w-27 md:w-48 flex flex-col pr-1.5 md:pr-2 shrink-0" :style="{ height: menuHeight, borderRight: '1px solid var(--color-border)' }">
+      <div class="w-27 md:w-50 flex flex-col pr-1.5 md:pr-2 shrink-0" :style="{ height: menuHeight, borderRight: '1px solid var(--color-border)' }">
         <n-tabs
           :value="selectedMenu"
           :disabled="isCustomListMode || isStarredMode || isUserCustomQueueMode"
@@ -2597,8 +2597,8 @@ defineExpose({
               >
                 <div v-if="group.label" class="sticky top-0 z-10 w-full rounded px-1 bg-border flex items-center justify-between gap-1">
                   <div class="truncate">
-                    <i class="xiv e032"></i>
-                    {{ group.label }}
+                    <span class="select-none ml-px mr-1">❖</span>
+                    <span>{{ group.label }}</span>
                   </div>
                   <div v-if="isUserCustomQueueMode && currUserCustomQueue" class="flex items-center gap-0.5 shrink-0">
                     <n-popover
