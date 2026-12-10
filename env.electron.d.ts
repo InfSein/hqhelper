@@ -53,6 +53,8 @@ export interface ElectronAPI {
   updateTitleBarTheme: (isDarkMode: boolean) => void;
   /** 打开开发者工具 */
   openDevTools: () => void;
+  /** (v8+) 恢复主窗口初始位置和大小 */
+  resetMainWindowBounds?: () => void;
 }
 
 export interface WebSocketAPI {

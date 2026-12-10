@@ -2384,6 +2384,16 @@
       },
       "title": "Initial Setup Wizard"
     },
+    "reset_main_window_bounds": {
+      "btn": "Restore Default Size & Position",
+      "desc": {
+        "desc_1": "Restore the main window to its initial size and center it on the primary display."
+      },
+      "message": {
+        "success": "Main window position and size have been restored."
+      },
+      "title": "Reset Main Window Position & Size"
+    },
     "server": {
       "option": {
         "chs": "CHS",

@@ -84,6 +84,14 @@ const handleRerunOnboarding = async () => {
   }
 }
 
+const handleResetMainWindowBounds = () => {
+  if (!window.electronAPI?.resetMainWindowBounds) {
+    return
+  }
+  window.electronAPI.resetMainWindowBounds()
+  NAIVE_UI_MESSAGE.success(t('preference.reset_main_window_bounds.message.success'))
+}
+
 // #region data
 const dealSimOptions = (options: string[]) => {
   return options.map(option => {
@@ -165,7 +173,20 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
                 text: t('preference.rerun_onboarding.btn'),
                 onClick: handleRerunOnboarding
               }
-            }
+            },
+            {
+              key: 'reset_main_window_bounds',
+              label: t('preference.reset_main_window_bounds.title'),
+              hide: !window.electronAPI?.resetMainWindowBounds,
+              descriptions: [
+                t('preference.reset_main_window_bounds.desc.desc_1'),
+              ],
+              type: 'button',
+              buttonProps: {
+                text: t('preference.reset_main_window_bounds.btn'),
+                onClick: handleResetMainWindowBounds,
+              },
+            },
           ]
         },
         /* Appearance */

@@ -1,5 +1,5 @@
 export enum HqList {
-  // 用于 NBB Cloud 的队列type，可选值：5~19
+  // 用于 NBB Cloud 的队列type，可选值：5~18（19被肝武helper用了）
   ConfigBackupUserConfig = 5,
   ConfigBackupFuncConfig,
   WorkstateBackupMain = 9,
