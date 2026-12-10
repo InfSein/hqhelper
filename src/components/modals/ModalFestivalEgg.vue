@@ -4,13 +4,14 @@ import {
 } from '@vicons/material'
 
 const t = inject<(message: string, args?: any) => string>('t')!
-// const isMobile = inject<Ref<boolean>>('isMobile') ?? ref(false)
+const isMobile = inject<Ref<boolean>>('isMobile') ?? ref(false)
 
 const showModal = defineModel<boolean>('show', { required: true })
 interface ModalFestivalEggProps {
 }
 defineProps<ModalFestivalEggProps>()
 
+const imageSrc = 'https://static.hqhelper.com/image/hqhelper/Starlight2026.png'
 const content = computed(() => {
   return [
     t('festival_egg.chirstmas.text.text_2'),
@@ -28,9 +29,9 @@ const content = computed(() => {
     max-width="800px"
   >
     <div class="wrapper">
-      <!-- <img alt="-" :src="'./image/IMG_7324.jpg'" :width="isMobile ? '100%' : '750px'" height="auto" /> -->
+      <img alt="Festival Image" :src="imageSrc" :width="isMobile ? '100%' : '750px'" height="auto" />
       <div class="comment font-small">
-        Photographed by 旭柠, 2024.
+        Photographed by 小王, 2026.
       </div>
     </div>
     <template #action>

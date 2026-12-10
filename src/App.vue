@@ -265,6 +265,7 @@ const appStyle = computed(() => {
   return styles.join(';')
 })
 
+const inFestival = ref(false)
 const showFestivalEgg = ref(false)
 provide('displayFestivalEggModal', () => {
   showFestivalEgg.value = true
@@ -289,11 +290,13 @@ onMounted(async () => {
   // 处理彩蛋
   const now = new Date()
   const date = now.getDate()
-  const eggId = 20241225
+  const eggId = 20261225
   if (
     userConfig.value.last_triggered_egg !== eggId &&
+    now.getFullYear() == 2026 &&
     (now.getMonth() === 11) && ((date === 24 && now.getHours() >= 18) || date === 25)
   ) {
+    inFestival.value = true
     showFestivalEgg.value = true
     const newConfig = fixUserConfig(store.userConfig)
     newConfig.last_triggered_egg = eggId
@@ -436,7 +439,7 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
       <div :class="appClass" :style="appStyle" :data-theme="theme">
         <n-layout id="main-layout" position="absolute">
           <n-layout-header v-if="appMode !== 'overlay'" bordered id="app-layout-header">
-            <AppHeader class="app-header" />
+            <AppHeader class="app-header" :show-festival-egg="inFestival" />
           </n-layout-header>
 
           <n-layout id="main-content" position="absolute" :native-scrollbar="false">

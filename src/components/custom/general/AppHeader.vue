@@ -38,7 +38,7 @@ import ModalContactUs from '@/components/modals/ModalContactUs.vue'
 import ModalChangeLogs from '@/components/modals/ModalChangeLogs.vue'
 import ModalAboutApp from '@/components/modals/ModalAboutApp.vue'
 import ModalDonate from '@/components/modals/ModalDonate.vue'
-// import ChristmasTree from '@/assets/icons/ChristmasTree.vue'
+import ChristmasTree from '@/assets/icons/ChristmasTree.vue'
 import { useStore } from '@/store'
 import router from '@/router'
 import { fixUserConfig, type UserConfigModel } from '@/models/config-user'
@@ -58,7 +58,7 @@ const theme = inject<Ref<"light" | "dark">>('theme') ?? ref('light')
 // const appForceUpdate = inject<() => {}>('appForceUpdate') ?? (() => {})
 const switchTheme = inject<() => void>('switchTheme')!
 const displayCheckUpdatesModal = inject<() => void>('displayCheckUpdatesModal')!
-// const displayFestivalEggModal = inject<() => void>('displayFestivalEggModal')!
+const displayFestivalEggModal = inject<() => void>('displayFestivalEggModal')!
 
 const useDesktopUi = computed(() => {
   return !isMobile.value || !!window.electronAPI
@@ -71,6 +71,10 @@ const store = useStore()
 const { confirm } = useDialog(t)
 const NAIVE_UI_MESSAGE = useMessage()
 const { renderIcon, optionsRenderer } = useUiTools(isMobile)
+
+defineProps<{
+  showFestivalEgg: boolean
+}>()
 
 onMounted(() => {
   if (userConfig.value.cache_lasttime_version !== AppStatus.Version) {
@@ -695,11 +699,6 @@ const resolveRouterMenuOption = (menuOption: RouterMenuOption) => {
   }
 }
 
-// const showFestivalEgg = computed(() => {
-//   const now = new Date()
-//   const date = now.getDate()
-//   return (now.getMonth() === 11) && ((date === 24 && now.getHours() >= 18) || date === 25)
-// })
 const isFoolsDay = computed(() => {
   const now = new Date()
   return now.getMonth() === 3 && now.getDate() === 1
@@ -795,7 +794,7 @@ const handleCheckUpdates = async () => {
           </div>
         </n-popover>
 
-        <!-- <ChristmasTree v-if="showFestivalEgg" style="margin-left: 8px; cursor: pointer;" @click="displayFestivalEggModal" /> -->
+        <ChristmasTree v-if="showFestivalEgg" class="ml-2 cursor-pointer" @click="displayFestivalEggModal" />
 
         <n-divider vertical></n-divider>
 
