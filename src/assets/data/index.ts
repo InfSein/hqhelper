@@ -1,14 +1,38 @@
 // #region Import for other ts files
 import type {
   AttireAffix, AccessoryAffix,
-} from '@/models/gears'
+} from '@/types/game/gear'
 // #endregion
 
-export type XivPatchVer = "7.0" | "7.1" | "7.2" | "7.3" | "7.4"
+export const XivPatchVers = ["7.0", "7.1", "7.2", "7.3", "7.4"] as const
+export type XivPatchVer = (typeof XivPatchVers)[number]
 
 // #region Manuals
 import JsonXivItemRemarks from './manuals/xiv-item-remarks.json'
 export const XivItemRemarks = JsonXivItemRemarks as Record<number, string[]>
+
+import JsonXivRecipeCustomLists from './manuals/xiv-recipe-customlists.json'
+export interface XivRecipeCustomList {
+  name_zh: string
+  name_ja: string
+  name_en: string
+  code: string
+}
+export const XivRecipeCustomLists = JsonXivRecipeCustomLists as XivRecipeCustomList[]
+
+import JsonXivSrbs from './manuals/xiv-srbs.json'
+export const XivSrbs = JsonXivSrbs as Record<number, {
+  id: number
+  name: string[]
+  srb: number[]
+}>
+export const XivSrbMap = Object.fromEntries(
+  Object.values(XivSrbs).flatMap(srb =>
+    srb.srb.map(v => [v, {
+      id: srb.id, name_zh: srb.name[2], name_en: srb.name[1], name_ja: srb.name[0]
+    }])
+  )
+) as Record<number, { id: number, name_zh: string, name_en: string, name_ja: string }>
 // #endregion
 
 // #region Unpacks
@@ -92,12 +116,15 @@ export const HqData = JsonHqData as {
   medicines: number[]
 }
 
-import JsonXivUnpackedItems from './unpacks/items.json'
+type ValidateJsonSchema<Expected, Actual extends Expected> = [Expected, Actual][0]
+
+import type JsonXivUnpackedItems from './unpacks/items.json'
 export interface XivUnpackedItem {
   rids: number[]
   id: number
   name: string[]
-  desc: string[]
+  /** 物品描述（构建期会拆出按语言懒加载，运行时可能为空） */
+  desc?: string[]
   icon: number
   ilv: number
   elv: number
@@ -112,11 +139,13 @@ export interface XivUnpackedItem {
   p: string
   bpm: number[][]
   apm: any[][]
+  /** 物理自动攻击 [NQ数值, HQ加成] */
+  aa?: number[]
   // 允许扩展
   [key: string]: any
 
 }
-export const XivUnpackedItems = JsonXivUnpackedItems as Record<number, XivUnpackedItem>
+export const XivUnpackedItems: ValidateJsonSchema<Record<number, XivUnpackedItem>, typeof JsonXivUnpackedItems> = {}
 
 import JsonXivUnpackedMaps from './unpacks/maps.json'
 export interface XivUnpackedMap {
@@ -126,6 +155,7 @@ export interface XivUnpackedMap {
   weatherRate: number
   mapId: number
   mapSrc: string
+  sizeFactor: number
   aetherytes: {
     placeId: number
     x: number
@@ -142,8 +172,9 @@ import JsonXivUnpackedPlaceNames from './unpacks/place-name.json'
  */
 export const XivUnpackedPlaceNames = JsonXivUnpackedPlaceNames as Record<number, string[]>
 
-import JsonXivUnpackedRecipes from './unpacks/recipes.json'
+import type JsonXivUnpackedRecipes from './unpacks/recipes.json'
 export interface XivUnpackedRecipe {
+  num: number
   id: number
   clv: number
   star: number
@@ -159,7 +190,7 @@ export interface XivUnpackedRecipe {
   materials: number[]
   crystals: number[]
 }
-export const XivUnpackedRecipes = JsonXivUnpackedRecipes as Record<number, XivUnpackedRecipe>
+export const XivUnpackedRecipes: ValidateJsonSchema<Record<number, XivUnpackedRecipe>, typeof JsonXivUnpackedRecipes> = {}
 
 import JsonXivUnpackedTerritories from './unpacks/territory.json'
 export const XivUnpackedTerritories = JsonXivUnpackedTerritories as Record<number, number[]>
@@ -174,10 +205,34 @@ export interface ItemTradeInfo {
   cost2Count?: number
   cost3Id?: number
   cost3Count?: number
+  npc?: number
   tradeAlter?: ItemTradeInfo
 }
 import JsonXivUnpackedTradeMap from './unpacks/trade-map.json'
 export const XivUnpackedTradeMap = JsonXivUnpackedTradeMap as Record<number, ItemTradeInfo>
+
+export interface ItemGilShopInfo {
+  receiveCount: number
+  costId: number
+  costCount: number
+  npc?: number
+}
+import JsonXivUnpackedGilShops from './unpacks/gil-shops.json'
+export const XivUnpackedGilShops = JsonXivUnpackedGilShops as Record<number, ItemGilShopInfo>
+
+export interface XivUnpackedNpc {
+  id: number
+  /** [日文, 英文, 中文] */
+  name: string[]
+  territory: number
+  place: number
+  coords: {
+    x: number
+    y: number
+  }
+}
+import JsonXivUnpackedNpcs from './unpacks/npcs.json'
+export const XivUnpackedNpcs = JsonXivUnpackedNpcs as Record<number, XivUnpackedNpc>
 // #endregion
 
 // #region Other
@@ -271,7 +326,7 @@ export const XivJobs = JsonXivJobs as Record<number, XivJob>
 
 import JsonXivPatches from './xiv-patches.json'
 export interface XivPatch {
-  v: string
+  v: XivPatchVer
   v_sub?: string
   name_zh: string
   name_en: string
@@ -297,4 +352,8 @@ export interface XivRole {
   jobs: number[]
 }
 export const XivRoles = JsonXivRoles as Record<XivRoleKey, XivRole>
+export const XivJobRoleMap = Object.fromEntries(
+  Object.entries(XivRoles).flatMap(([, role]) => role.jobs.map(jobId => [jobId, role]))
+) as Record<number, XivRole>
+
 // #endregion

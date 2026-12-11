@@ -9,8 +9,10 @@ export default defineConfigWithVueTs(
   },
 
   globalIgnores([
+    '**/.agents/**',
     '**/.github/**',
     '**/.idea/**',
+    '**/.venv/**',
     '**/.vscode/**',
     '**/dist/**',
     '**/docs/**',

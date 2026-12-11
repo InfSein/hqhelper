@@ -1,37 +1,50 @@
 <script setup lang="ts">
-import { 
-  CloudSyncOutlined,
+import {
   ChecklistRtlOutlined,
+  CloudDownloadRound,
   CloudOutlined,
-  CloudDownloadRound, CloudUploadRound,
+  CloudSyncOutlined,
+  CloudUploadRound,
 } from '@vicons/material'
 import { useStore } from '@/store'
-import { fixUserConfig, type UserConfigModel } from '@/models/config-user'
-import { fixFuncConfig, type FuncConfigModel } from '@/models/config-func'
-import { type CloudConfigModel } from '@/models/config-cloud'
-import { fixWorkState as fixWorkflowWorkState } from '@/models/workflow'
-import { fixWorkState as fixMacromanageWorkState } from '@/models/macromanage'
-import { fixWorkState as fixFashionclothWorkState } from '@/models/fc-helper'
-import { fixWorkState as fixCsHelperWorkState } from '@/models/cs-helper'
-import { HqList, type NbbResponse } from '@/models/nbb-cloud'
+import { useDialog } from '@/composables/useDialog'
+import { useLocale } from '@/composables/useLocale'
+import { useNbbCloud } from '@/composables/useNbbCloud'
+import { useResponsive } from '@/composables/useResponsive'
 import { deepCopy } from '@/tools'
-import { useDialog } from '@/tools/dialog'
-import { useNbbCloud } from '@/tools/nbb-cloud'
+import {
+  FUNC_CONFIG_CACHE_KEYS,
+  FUNC_CONFIG_INVENTORY_KEYS,
+  fixFuncConfig,
+  type FuncConfigModel,
+} from '@/types/config/func'
+import {
+  LEGACY_USER_CONFIG_WORKSTATE_KEYS,
+  USER_CONFIG_WORKSTATE_KEYS,
+  fixUserConfig,
+  type UserConfigModel,
+} from '@/types/config/user'
+import { HqList, type NbbResponse } from '@/types/api/nbb-cloud'
+import { fixWorkState as fixHqwbWorkState } from '@/types/workstate/hqworkbench'
+import { fixWorkState as fixMmHelperWorkState } from '@/types/workstate/mmhelper'
+import { fixWorkState as fixGatherClockWorkState } from '@/types/workstate/gatherclock'
+import { fixWorkState as fixCsHelperWorkState } from '@/types/workstate/cshelper'
+import { fixWorkState as fixWorkflowWorkState } from '@/types/workstate/workflow'
+import { fixWorkState as fixFashionclothWorkState } from '@/types/workstate/fchelper'
+import { fixWorkState as fixMacromanageWorkState } from '@/types/workstate/macromanage'
+import AppStatus from '@/constants/app'
 
-const t = inject<(message: string, args?: any) => string>('t')!
-const isMobile = inject<Ref<boolean>>('isMobile')!
-const userConfig = inject<Ref<UserConfigModel>>('userConfig')!
-const funcConfig = inject<Ref<FuncConfigModel>>('funcConfig')!
-const cloudConfig = inject<Ref<CloudConfigModel>>('cloudConfig')!
 const appForceUpdate = inject<() => {}>('appForceUpdate') ?? (() => {})
 
 const store = useStore()
-const { alertInfo, alertError, confirm } = useDialog(t)
+const { t } = useLocale()
+const { isMobile } = useResponsive()
 const NAIVE_UI_MESSAGE = useMessage()
+const { alertInfo, alertError, confirm } = useDialog()
 const {
   getListBatch, addList, editList,
   resolveListTitle,
-} = useNbbCloud(cloudConfig)
+} = useNbbCloud()
 
 const showModal = defineModel<boolean>('show', { required: true })
 
@@ -86,13 +99,13 @@ const loadLists = async () => {
   cloudLists.value = clists
 
   // 设置默认同步范围
-  if (cloudConfig.value.nbb_sync_targets === 'all') {
+  if (store.cloudConfig.nbb_sync_targets === 'all') {
     for (const listtype of listTypes) {
       syncRange.value[listtype] = true
     }
   } else {
     for (const listtype of listTypes) {
-      syncRange.value[listtype] = cloudConfig.value.nbb_sync_targets.includes(listtype)
+      syncRange.value[listtype] = store.cloudConfig.nbb_sync_targets.includes(listtype)
     }
   }
 
@@ -198,6 +211,8 @@ const handleSelectRevert = () => {
 }
 
 const handleUpload = async () => {
+  if (AppStatus.IsBeta) return
+
   syncing.value = true
 
   if (getFailedLabels.value.length) {
@@ -239,7 +254,7 @@ const handleUpload = async () => {
   }
 
   // 将同步范围保存到缓存
-  const newCloudConfig = deepCopy(cloudConfig.value)
+  const newCloudConfig = deepCopy(store.cloudConfig)
   newCloudConfig.nbb_sync_targets = syncTargets.value
   store.setCloudConfig(newCloudConfig)
   appForceUpdate()
@@ -251,68 +266,75 @@ const handleUpload = async () => {
     let content = ''
     switch (listtype) {
       case HqList.ConfigBackupUserConfig: {
-        const obj = deepCopy(userConfig.value as any)
-        delete obj.cache_work_state
-        delete obj.fthelper_cache_work_state
-        delete obj.gatherclock_cache_work_state
-        delete obj.workflow_cache_work_state
-        delete obj.macromanage_cache_work_state
-        delete obj.fashioncloth_cache_work_state
+        const obj = deepCopy(fixUserConfig(store.userConfig)) as Record<string, any>
+        // 剥离所有页面工作状态与本地敏感凭据，避免与独立工作状态槽位冲突
+        for (const key of USER_CONFIG_WORKSTATE_KEYS) delete obj[key]
+        for (const key of LEGACY_USER_CONFIG_WORKSTATE_KEYS) delete obj[key]
+        delete obj.tpd_ws_token
+        delete obj.inventory_ws_token_encoded
         content = JSON.stringify(obj)
         break
       }
       case HqList.ConfigBackupFuncConfig: {
-        const obj = deepCopy(funcConfig.value as any)
-        delete obj.inventory_statement_enable_sync
-        delete obj.inventory_workflow_enable_sync
-        delete obj.inventory_other_items_way
-        delete obj.inventory_data
-        delete obj.cache_item_prices
+        const obj = deepCopy(fixFuncConfig(store.funcConfig)) as Record<string, any>
+        // 剥离背包库存相关字段与本地价格缓存
+        for (const key of FUNC_CONFIG_INVENTORY_KEYS) delete obj[key]
+        for (const key of FUNC_CONFIG_CACHE_KEYS) delete obj[key]
         content = JSON.stringify(obj)
         break
       }
-      case HqList.WorkstateBackupMain:
-        content = JSON.stringify(userConfig.value.cache_work_state)
+      case HqList.WorkstateBackupMain: {
+        const workstate = fixHqwbWorkState(store.userConfig.hqwb_cache_work_state)
+        content = JSON.stringify(workstate)
         break
-      case HqList.WorkstateBackupFtHelper:
-        content = JSON.stringify(userConfig.value.fthelper_cache_work_state)
+      }
+      case HqList.WorkstateBackupFtHelper: {
+        const workstate = fixMmHelperWorkState(store.userConfig.mmhelper_cache_work_state)
+        content = JSON.stringify(workstate)
         break
-      case HqList.WorkstateBackupGatherClock:
-        content = JSON.stringify(userConfig.value.gatherclock_cache_work_state)
+      }
+      case HqList.WorkstateBackupGatherClock: {
+        const workstate = fixGatherClockWorkState(store.userConfig.gatherclock_cache_work_state)
+        content = JSON.stringify(workstate)
         break
+      }
       case HqList.WorkstateBackupWorkflow: {
-        const workstate = fixWorkflowWorkState(userConfig.value.workflow_cache_work_state)
+        const workstate = fixWorkflowWorkState(store.userConfig.workflow_cache_work_state)
         content = JSON.stringify(workstate)
         break
       }
       case HqList.WorkstateBackupMacromanage: {
-        const workstate = fixMacromanageWorkState(userConfig.value.macromanage_cache_work_state)
+        const workstate = fixMacromanageWorkState(store.userConfig.macromanage_cache_work_state)
         content = JSON.stringify(workstate)
         break
       }
       case HqList.WorkstateBackupFashioncloth: {
-        const workstate = fixFashionclothWorkState(userConfig.value.fashioncloth_cache_work_state)
+        const workstate = fixFashionclothWorkState(store.userConfig.fashioncloth_cache_work_state)
         content = JSON.stringify(workstate)
         break
       }
       case HqList.WorkstateBackupCsHelper: {
-        const workstate = fixCsHelperWorkState(userConfig.value.cshelper_cache_work_state)
+        const workstate = fixCsHelperWorkState(store.userConfig.cshelper_cache_work_state)
         content = JSON.stringify(workstate)
         break
       }
-      case HqList.DataBackupInventory: 
+      case HqList.DataBackupInventory: {
+        const fixedFunc = fixFuncConfig(store.funcConfig)
         content = JSON.stringify({
-          inventory_statement_enable_sync: funcConfig.value.inventory_statement_enable_sync,
-          inventory_workflow_enable_sync: funcConfig.value.inventory_workflow_enable_sync,
-          inventory_other_items_way: funcConfig.value.inventory_other_items_way,
-          inventory_data: funcConfig.value.inventory_data,
+          inventory_statement_enable_sync: fixedFunc.inventory_statement_enable_sync,
+          inventory_workflow_enable_sync: fixedFunc.inventory_workflow_enable_sync,
+          inventory_workflow_enable_sync_reverse: fixedFunc.inventory_workflow_enable_sync_reverse,
+          inventory_other_items_way: fixedFunc.inventory_other_items_way,
+          inventory_sync_reverse_mode: fixedFunc.inventory_sync_reverse_mode,
+          inventory_data: fixedFunc.inventory_data,
         })
         break
+      }
       default:
         return {
           errno: 1,
           errmsg: 'Unexpected listtype' + listtype,
-          data: {}
+          data: {},
         } as NbbResponse
     }
     const isNewList = !cloudLists.value![listtype].id
@@ -326,160 +348,217 @@ const handleUpload = async () => {
     return response
   }
 }
+
 const handleDownload = async () => {
   syncing.value = true
 
-  if (getFailedLabels.value.length) {
-    await alertError(
-      t('cloud.message.cannot_sync_because_modules_data_load_failed') + '\n'
-      + '-> ' + getFailedLabels.value.join(', ') + '\n'
-      + t('cloud.message.please_refresh_and_retry')
-    )
+  try {
+    if (getFailedLabels.value.length) {
+      await alertError(
+        t('cloud.message.cannot_sync_because_modules_data_load_failed') + '\n'
+        + '-> ' + getFailedLabels.value.join(', ') + '\n'
+        + t('cloud.message.please_refresh_and_retry')
+      )
+      return
+    }
+
+    const novalLabels = syncTargets.value
+      .filter(target => !cloudLists.value?.[target]?.last_update)
+      .map(target => syncTypeLabelMap.value[target])
+    if (novalLabels.length) {
+      await alertError(
+        t('cloud.message.cannot_sync_because_modules_data_not_uploaded') + '\n'
+        + '-> ' + novalLabels.join(', ') + '\n'
+        + t('cloud.message.please_upload_first')
+      )
+      return
+    }
+
+    if (!await confirm(
+      t('cloud.message.confirm_download_1') + '\n'
+      + t('cloud.message.confirm_download_2')
+    )) {
+      return
+    }
+
+    // 预解析所有待下载的云端 JSON，若存在损坏数据则中止写入，避免覆盖半成品状态
+    const parsedMap = new Map<HqList, Record<string, any>>()
+    const parseFailedLabels: string[] = []
+    for (const target of syncTargets.value) {
+      const rawContent = cloudLists.value?.[target]?.content
+      try {
+        const parsed = JSON.parse(rawContent || '')
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Parsed cloud content is not an object')
+        }
+        parsedMap.set(target, parsed)
+      } catch (err) {
+        console.error(`[CloudSync] 解析模块 ${target} 失败:`, err)
+        parseFailedLabels.push(syncTypeLabelMap.value[target])
+      }
+    }
+    if (parseFailedLabels.length) {
+      await alertError(
+        t('cloud.message.parse_failed') + '\n'
+        + '-> ' + parseFailedLabels.join(', ')
+      )
+      return
+    }
+
+    let configChanged = false
+
+    // #region Sync user config
+    const oldUserConfig = fixUserConfig(store.userConfig)
+    let newUserConfig = deepCopy(oldUserConfig) as UserConfigModel
+
+    if (syncTargets.value.includes(HqList.ConfigBackupUserConfig)) {
+      const cloudUser = deepCopy(parsedMap.get(HqList.ConfigBackupUserConfig)!)
+      // 剥离旧版基础设置中可能夹带的新旧工作状态与本机密钥，避免误覆盖未勾选的工作状态
+      for (const key of USER_CONFIG_WORKSTATE_KEYS) delete cloudUser[key]
+      for (const key of LEGACY_USER_CONFIG_WORKSTATE_KEYS) delete cloudUser[key]
+      delete cloudUser.tpd_ws_token
+      delete cloudUser.inventory_ws_token_encoded
+      newUserConfig = cloudUser as UserConfigModel
+      newUserConfig.tpd_ws_token = oldUserConfig.tpd_ws_token
+    }
+
+    newUserConfig.cache_lasttime_version = oldUserConfig.cache_lasttime_version
+
+    if (syncTargets.value.includes(HqList.WorkstateBackupMain)) {
+      const raw = parsedMap.get(HqList.WorkstateBackupMain)!
+      const fixed = fixHqwbWorkState(raw as any)
+      newUserConfig.hqwb_cache_work_state = fixed
+    } else {
+      newUserConfig.hqwb_cache_work_state = oldUserConfig.hqwb_cache_work_state
+    }
+
+    if (syncTargets.value.includes(HqList.WorkstateBackupFtHelper)) {
+      const raw = parsedMap.get(HqList.WorkstateBackupFtHelper)!
+      const fixed = fixMmHelperWorkState(raw as any)
+      newUserConfig.mmhelper_cache_work_state = fixed
+    } else {
+      newUserConfig.mmhelper_cache_work_state = oldUserConfig.mmhelper_cache_work_state
+    }
+
+    if (syncTargets.value.includes(HqList.WorkstateBackupGatherClock)) {
+      const raw = parsedMap.get(HqList.WorkstateBackupGatherClock)!
+      const fixed = fixGatherClockWorkState(raw as any)
+      newUserConfig.gatherclock_cache_work_state = fixed
+    } else {
+      newUserConfig.gatherclock_cache_work_state = oldUserConfig.gatherclock_cache_work_state
+    }
+
+    if (syncTargets.value.includes(HqList.WorkstateBackupWorkflow)) {
+      const raw = parsedMap.get(HqList.WorkstateBackupWorkflow)!
+      const fixed = fixWorkflowWorkState(raw as any)
+      newUserConfig.workflow_cache_work_state = fixed
+    } else {
+      newUserConfig.workflow_cache_work_state = oldUserConfig.workflow_cache_work_state
+    }
+
+    if (syncTargets.value.includes(HqList.WorkstateBackupMacromanage)) {
+      const raw = parsedMap.get(HqList.WorkstateBackupMacromanage)!
+      newUserConfig.macromanage_cache_work_state = fixMacromanageWorkState(raw as any)
+    } else {
+      newUserConfig.macromanage_cache_work_state = oldUserConfig.macromanage_cache_work_state
+    }
+
+    if (syncTargets.value.includes(HqList.WorkstateBackupFashioncloth)) {
+      const raw = parsedMap.get(HqList.WorkstateBackupFashioncloth)!
+      const fixed = fixFashionclothWorkState(raw as any)
+      newUserConfig.fashioncloth_cache_work_state = fixed
+    } else {
+      newUserConfig.fashioncloth_cache_work_state = oldUserConfig.fashioncloth_cache_work_state
+    }
+
+    if (syncTargets.value.includes(HqList.WorkstateBackupCsHelper)) {
+      const raw = parsedMap.get(HqList.WorkstateBackupCsHelper)!
+      const fixed = fixCsHelperWorkState(raw as any)
+      newUserConfig.cshelper_cache_work_state = fixed
+    } else {
+      newUserConfig.cshelper_cache_work_state = oldUserConfig.cshelper_cache_work_state
+    }
+
+    const fixedNewUserConfig = fixUserConfig(newUserConfig)
+    if (JSON.stringify(oldUserConfig) !== JSON.stringify(fixedNewUserConfig)) {
+      console.log('userconfig json diff.\n', JSON.stringify(oldUserConfig), JSON.stringify(fixedNewUserConfig))
+      configChanged = true
+      store.setUserConfig(fixedNewUserConfig)
+    } else {
+      console.log('[CloudSync] Tip: no changes for userConfig.')
+    }
+    // #endregion
+
+    // #region Sync func config
+    const oldFuncConfig = fixFuncConfig(store.funcConfig)
+    let newFuncConfig = deepCopy(oldFuncConfig) as FuncConfigModel
+
+    if (syncTargets.value.includes(HqList.ConfigBackupFuncConfig)) {
+      const cloudFunc = deepCopy(parsedMap.get(HqList.ConfigBackupFuncConfig)!)
+      for (const key of FUNC_CONFIG_INVENTORY_KEYS) delete cloudFunc[key]
+      for (const key of FUNC_CONFIG_CACHE_KEYS) delete cloudFunc[key]
+      newFuncConfig = cloudFunc as FuncConfigModel
+    }
+
+    // 本机第三方插件开关始终保留本地值
+    newFuncConfig.inventory_use_plugin_data = oldFuncConfig.inventory_use_plugin_data
+    if (syncTargets.value.includes(HqList.DataBackupInventory)) {
+      const content = parsedMap.get(HqList.DataBackupInventory)!
+      newFuncConfig.inventory_statement_enable_sync = content.inventory_statement_enable_sync ?? oldFuncConfig.inventory_statement_enable_sync
+      newFuncConfig.inventory_workflow_enable_sync = content.inventory_workflow_enable_sync ?? oldFuncConfig.inventory_workflow_enable_sync
+      newFuncConfig.inventory_workflow_enable_sync_reverse = content.inventory_workflow_enable_sync_reverse ?? oldFuncConfig.inventory_workflow_enable_sync_reverse
+      newFuncConfig.inventory_other_items_way = content.inventory_other_items_way ?? oldFuncConfig.inventory_other_items_way
+      newFuncConfig.inventory_sync_reverse_mode = content.inventory_sync_reverse_mode ?? oldFuncConfig.inventory_sync_reverse_mode
+      newFuncConfig.inventory_data = deepCopy(content.inventory_data || {})
+    } else {
+      newFuncConfig.inventory_statement_enable_sync = oldFuncConfig.inventory_statement_enable_sync
+      newFuncConfig.inventory_workflow_enable_sync = oldFuncConfig.inventory_workflow_enable_sync
+      newFuncConfig.inventory_workflow_enable_sync_reverse = oldFuncConfig.inventory_workflow_enable_sync_reverse
+      newFuncConfig.inventory_other_items_way = oldFuncConfig.inventory_other_items_way
+      newFuncConfig.inventory_sync_reverse_mode = oldFuncConfig.inventory_sync_reverse_mode
+      newFuncConfig.inventory_data = deepCopy(oldFuncConfig.inventory_data)
+    }
+
+    let itemPriceCacheCleaned = false
+    if (oldFuncConfig.universalis_server !== (newFuncConfig.universalis_server ?? oldFuncConfig.universalis_server)) {
+      newFuncConfig.cache_item_prices = {}
+      newFuncConfig.cache_item_price_histories = {}
+      itemPriceCacheCleaned = true
+    } else {
+      newFuncConfig.cache_item_prices = oldFuncConfig.cache_item_prices
+      newFuncConfig.cache_item_price_histories = oldFuncConfig.cache_item_price_histories
+    }
+
+    const fixedNewFuncConfig = fixFuncConfig(newFuncConfig)
+
+    if (JSON.stringify(oldFuncConfig) !== JSON.stringify(fixedNewFuncConfig)) {
+      console.log('funcconfig json diff.\n', JSON.stringify(oldFuncConfig), JSON.stringify(fixedNewFuncConfig))
+      configChanged = true
+      store.setFuncConfig(fixedNewFuncConfig)
+    } else {
+      console.log('[CloudSync] Tip: no changes for funcConfig.')
+    }
+    // #endregion
+
+    // 将同步范围保存到缓存
+    const newCloudConfig = deepCopy(store.cloudConfig)
+    newCloudConfig.nbb_sync_targets = syncTargets.value
+    store.setCloudConfig(newCloudConfig)
+
+    if (configChanged) {
+      const tips = [t('cloud.message.sync_succeed')]
+      if (itemPriceCacheCleaned) tips.push(t('cloud.message.cache_cleaned'))
+      tips.push(t('cloud.message.page_would_be_reloaded'))
+      await alertInfo(tips.join('\n'))
+      setTimeout(() => {
+        window.electronAPI?.closeAllChildWindows?.()
+        location.reload()
+      }, 500)
+    } else {
+      NAIVE_UI_MESSAGE.success(t('cloud.message.data_consistent'))
+    }
+  } finally {
     syncing.value = false
-    return
-  }
-
-  const novalLabels = syncTargets.value
-    .filter(target => !cloudLists.value?.[target]?.last_update)
-    .map(target => syncTypeLabelMap.value[target])
-  if (novalLabels.length) {
-    await alertError(
-      t('cloud.message.cannot_sync_because_modules_data_not_uploaded') + '\n'
-      + '-> ' + novalLabels.join(', ') + '\n'
-      + t('cloud.message.please_upload_first')
-    )
-    syncing.value = false
-    return
-  }
-
-  if (!await confirm(
-    t('cloud.message.confirm_download_1') + '\n'
-    + t('cloud.message.confirm_download_2')
-  )) {
-    syncing.value = false
-    return
-  }
-
-  let configChanged = false
-
-  // #region Sync user config
-  const oldUserConfig = deepCopy(userConfig.value)
-  let newUserConfig = deepCopy(userConfig.value)
-
-  if (syncTargets.value.includes(HqList.ConfigBackupUserConfig)) {
-    newUserConfig = JSON.parse(cloudLists.value![HqList.ConfigBackupUserConfig].content)
-  }
-
-  newUserConfig.cache_lasttime_version = oldUserConfig.cache_lasttime_version
-
-  if (syncTargets.value.includes(HqList.WorkstateBackupMain)) {
-    newUserConfig.cache_work_state = JSON.parse(cloudLists.value![HqList.WorkstateBackupMain].content)
-  } else {
-    newUserConfig.cache_work_state = oldUserConfig.cache_work_state
-  }
-
-  if (syncTargets.value.includes(HqList.WorkstateBackupFtHelper)) {
-    newUserConfig.fthelper_cache_work_state = JSON.parse(cloudLists.value![HqList.WorkstateBackupFtHelper].content)
-  } else {
-    newUserConfig.fthelper_cache_work_state = oldUserConfig.fthelper_cache_work_state
-  }
-
-  if (syncTargets.value.includes(HqList.WorkstateBackupGatherClock)) {
-    newUserConfig.gatherclock_cache_work_state = JSON.parse(cloudLists.value![HqList.WorkstateBackupGatherClock].content)
-  } else {
-    newUserConfig.gatherclock_cache_work_state = oldUserConfig.gatherclock_cache_work_state
-  }
-
-  if (syncTargets.value.includes(HqList.WorkstateBackupWorkflow)) {
-    newUserConfig.workflow_cache_work_state = fixWorkflowWorkState(JSON.parse(cloudLists.value![HqList.WorkstateBackupWorkflow].content))
-  } else {
-    newUserConfig.workflow_cache_work_state = oldUserConfig.workflow_cache_work_state
-  }
-
-  if (syncTargets.value.includes(HqList.WorkstateBackupMacromanage)) {
-    newUserConfig.macromanage_cache_work_state = fixMacromanageWorkState(JSON.parse(cloudLists.value![HqList.WorkstateBackupMacromanage].content))
-  } else {
-    newUserConfig.macromanage_cache_work_state = oldUserConfig.macromanage_cache_work_state
-  }
-
-  if (syncTargets.value.includes(HqList.WorkstateBackupFashioncloth)) {
-    newUserConfig.fashioncloth_cache_work_state = fixFashionclothWorkState(JSON.parse(cloudLists.value![HqList.WorkstateBackupFashioncloth].content))
-  } else {
-    newUserConfig.fashioncloth_cache_work_state = oldUserConfig.fashioncloth_cache_work_state
-  }
-
-  if (syncTargets.value.includes(HqList.WorkstateBackupCsHelper)) {
-    newUserConfig.cshelper_cache_work_state = fixCsHelperWorkState(JSON.parse(cloudLists.value![HqList.WorkstateBackupCsHelper].content))
-  } else {
-    newUserConfig.cshelper_cache_work_state = oldUserConfig.cshelper_cache_work_state
-  }
-
-  if (JSON.stringify(oldUserConfig) !== JSON.stringify(newUserConfig)) {
-    console.log('userconfig json diff.\n', JSON.stringify(oldUserConfig), JSON.stringify(newUserConfig))
-    configChanged = true
-    newUserConfig = fixUserConfig(newUserConfig)
-    store.setUserConfig(newUserConfig)
-  } else {
-    console.log('[CloudSync] Tip: no changes for userConfig.')
-  }
-  // #endregion
-
-  // #region Sync func config
-  const oldFuncConfig = deepCopy(funcConfig.value)
-  let newFuncConfig = deepCopy(funcConfig.value)
-
-  if (syncTargets.value.includes(HqList.ConfigBackupFuncConfig)) {
-    newFuncConfig = JSON.parse(cloudLists.value![HqList.ConfigBackupFuncConfig].content)
-  }
-
-  if (syncTargets.value.includes(HqList.DataBackupInventory)) {
-    const content = JSON.parse(cloudLists.value![HqList.DataBackupInventory].content)
-    newFuncConfig.inventory_statement_enable_sync = content.inventory_statement_enable_sync
-    newFuncConfig.inventory_workflow_enable_sync = content.inventory_workflow_enable_sync
-    newFuncConfig.inventory_other_items_way = content.inventory_other_items_way
-    newFuncConfig.inventory_data = deepCopy(content.inventory_data)
-  } else {
-    newFuncConfig.inventory_statement_enable_sync = oldFuncConfig.inventory_statement_enable_sync
-    newFuncConfig.inventory_workflow_enable_sync = oldFuncConfig.inventory_workflow_enable_sync
-    newFuncConfig.inventory_other_items_way = oldFuncConfig.inventory_other_items_way
-    newFuncConfig.inventory_data = deepCopy(oldFuncConfig.inventory_data)
-  }
-
-  let itemPriceCacheCleaned = false
-  if (oldFuncConfig.universalis_server !== newFuncConfig.universalis_server) {
-    newFuncConfig.cache_item_prices = {}
-    itemPriceCacheCleaned = true
-  } else {
-    newFuncConfig.cache_item_prices = oldFuncConfig.cache_item_prices
-  }
-
-  if (JSON.stringify(oldFuncConfig) !== JSON.stringify(newFuncConfig)) {
-    console.log('funcconfig json diff.\n', JSON.stringify(oldFuncConfig), JSON.stringify(newFuncConfig))
-    configChanged = true
-    newFuncConfig = fixFuncConfig(newFuncConfig)
-    store.setFuncConfig(newFuncConfig)
-  } else {
-    console.log('[CloudSync] Tip: no changes for funcConfig.')
-  }
-  // #endregion
-  
-  // 将同步范围保存到缓存
-  const newCloudConfig = deepCopy(cloudConfig.value)
-  newCloudConfig.nbb_sync_targets = syncTargets.value
-  store.setCloudConfig(newCloudConfig)
-
-  syncing.value = false
-  if (configChanged) {
-    const tips = [t('cloud.message.sync_succeed')]
-    if (itemPriceCacheCleaned) tips.push(t('cloud.message.cache_cleaned'))
-    tips.push(t('cloud.message.page_would_be_reloaded'))
-    await alertInfo(tips.join('\n'))
-    setTimeout(() => {
-      window.electronAPI?.closeAllChildWindows?.()
-      location.reload()
-    }, 500)
-  } else {
-    NAIVE_UI_MESSAGE.success(t('cloud.message.data_consistent'))
   }
 }
 </script>
@@ -494,12 +573,15 @@ const handleDownload = async () => {
   >
     <n-spin :show="loading">
       <div class="wrapper">
+        <n-alert v-if="AppStatus.IsBeta" type="warning" :title="t('cloud.message.beta_upload_disabled_title')">
+          {{ t('cloud.message.beta_upload_disabled') }}
+        </n-alert>
         <n-card size="small" embedded>
           <template #header>
             <div class="card-title">
               <n-icon><ChecklistRtlOutlined /></n-icon>
               <span class="title">{{ t('cloud.text.sync_range') }}</span>
-              <div class="card-title-actions font-small">
+              <div class="card-title__actions text-app-xs">
                 <a href="javascript:void(0)" @click="handleSelectAll">[{{ t('common.select_all') }}]</a>
                 <a href="javascript:void(0)" @click="handleSelectRevert">[{{ t('common.select_invert') }}]</a>
               </div>
@@ -540,7 +622,12 @@ const handleDownload = async () => {
           </template>
 
           <div class="start-sync-wrapper">
-            <n-button :text="!isMobile" :loading="syncing" :disabled="syncing || !syncTargets.length" @click="handleUpload">
+            <n-button
+              :text="!isMobile"
+              :loading="syncing"
+              :disabled="AppStatus.IsBeta || syncing || !syncTargets.length"
+              @click="handleUpload"
+            >
               <div class="sync-button-container">
                 <n-icon :size="isMobile ? 16 : 48"><CloudUploadRound /></n-icon>
                 {{ t('cloud.text.upload_data') }}
