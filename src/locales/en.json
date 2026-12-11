@@ -2511,13 +2511,6 @@
       },
       "title": "Show in item pop-ups"
     },
-    "update_client_builtin": {
-      "desc": {
-        "desc_1": "By default, when you try to update the client version, the program will open the download link in the system's default browser.",
-        "desc_2": "Enabling this option will directly download and open the new version of the client installer within the program."
-      },
-      "title": "Use the built-in update function to handle client updates"
-    },
     "use_custom_proxy": "Use Custom Proxy",
     "use_traditional_statement": {
       "desc": {

@@ -314,10 +314,8 @@ const getClientDownloadLink = async () => {
   return url
 }
 const handleDownloadElectronPack = async () => {
-  if (store.userConfig.update_client_builtin) {
-    if (!window.electronAPI?.downloadAndOpen) {
-      await alertError('function downloadAndOpen is not defined.\nPlease check the client version (v6+ is required).'); return
-    }
+  // 默认使用内置更新功能下载并打开客户端安装包；极旧版本客户端缺失该接口时降级为浏览器下载
+  if (window.electronAPI?.downloadAndOpen) {
     if (!await confirm(
       t('update.alert_text.text_8')
       + '\n' + t('update.alert_text.text_9')
@@ -331,16 +329,22 @@ const handleDownloadElectronPack = async () => {
     saveUpdateSettings()
     let url = await getClientDownloadLink()
     if (!url) {
+      updateTip.updating_electron = false
       await alertError('Update link not given. Server might be undergoing maintenance...')
     } else if (!latestElectronVersion.value) {
+      updateTip.updating_electron = false
       await alertError('latestElectronVersion not given, Please retry later.')
     } else if (versionContent.value?.maintenance_client) {
+      updateTip.updating_electron = false
       await alertError(t('update.message.server_under_maintenance') + '\n' + t('common.message.please_wait_for_a_while'))
     } else {
       url = url.replace('~PROXY', proxy.value)
       url = url.replace('~VERSION', latestElectronVersion.value)
-      const err = await window.electronAPI.downloadAndOpen(url, t('update.file_name.client_updater') + '.exe')
+      const platform = window.electronAPI.clientPlatform ? await window.electronAPI.clientPlatform : 'win32'
+      const ext = platform === 'darwin' ? '.dmg' : '.exe'
+      const err = await window.electronAPI.downloadAndOpen(url, t('update.file_name.client_updater') + ext)
       if (err) {
+        updateTip.updating_electron = false
         await alertError(t('update.message.download_client_pack_failed_with_error', err))
         updateTip.titleText = ''
       }

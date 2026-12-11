@@ -510,16 +510,6 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
               type: 'switch'
             },
             {
-              key: 'update_client_builtin',
-              label: t('preference.update_client_builtin.title'),
-              descriptions: [
-                t('preference.update_client_builtin.desc.desc_1'),
-                t('preference.update_client_builtin.desc.desc_2'),
-              ],
-              type: 'switch',
-              hide: !window.electronAPI?.downloadAndOpen
-            },
-            {
               key: 'use_custom_proxy',
               label: t('preference.use_custom_proxy'),
               type: 'switch',

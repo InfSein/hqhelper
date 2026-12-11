@@ -2496,13 +2496,6 @@
       },
       "title": "在物品悬浮窗中显示"
     },
-    "update_client_builtin": {
-      "desc": {
-        "desc_1": "在默认情况下，当您尝试更新客户端版本时，程序会通过系统默认浏览器打开下载链接。",
-        "desc_2": "启用此选项后，将直接在程序内下载并打开新版本客户端的安装包。"
-      },
-      "title": "使用内置更新功能处理客户端更新"
-    },
     "use_custom_proxy": "使用自定义加速服务",
     "use_traditional_statement": {
       "desc": {
