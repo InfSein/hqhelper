@@ -6,17 +6,18 @@ import {
 import Dialog from "@/components/app/Dialog.vue"
 import AppHeader from './components/app/AppHeader.vue'
 import AppTopActions from './components/app/AppTopActions.vue'
+import AutoUpdateNotifier from './components/app/AutoUpdateNotifier.vue'
 import { useStore } from '@/store/index'
 import { useLocale } from './locales'
 import { ensureItemDescLoaded } from '@/assets/data/loader'
 import { useAppMode } from '@/composables/useAppMode'
 import useConfig from '@/composables/useConfig'
 import { useAppModals } from '@/composables/useAppModals'
-import { registerDialogProvider, useDialog } from '@/composables/useDialog'
+import { registerDialogProvider } from '@/composables/useDialog'
 import { useResponsive } from '@/composables/useResponsive'
 import { useElectronSync } from '@/composables/electron-sync'
 import AppStatus from './constants/app'
-import { checkAppUpdates, checkElectronUpdates, deepCopy, getAppBackground, sleep } from './tools'
+import { deepCopy, getAppBackground, sleep } from './tools'
 import { buildAppFontFamily } from './tools/preferences'
 import { fixFuncConfig, type FuncConfigModel } from './types/config/func'
 import { fixUserConfig, type UserConfigModel } from './types/config/user'
@@ -40,7 +41,6 @@ const ModalFeedbackHistory = defineAsyncComponent(() => import('@/components/mod
 const store = useStore()
 const { t, setLocale } = useLocale()
 const { theme, itemLanguage } = useConfig()
-const { confirm } = useDialog(t)
 const { isMobile } = useResponsive()
 const { appMode } = useAppMode()
 const { emitSync, onSync } = useElectronSync()
@@ -49,7 +49,7 @@ useInventoryPluginAutoConnect()
 const {
   showCopyMacroModal, macroMapValue,
   showModalJoinInWorkflow, itemsToJoinInWorkflow,
-  showCheckUpdatesModal, displayCheckUpdatesModal,
+  showCheckUpdatesModal,
   showModalLogin, loginAction,
   showModalCloudSync,
   showModalItemPriceDetail, modalItemPriceDetailItems,
@@ -177,8 +177,6 @@ onMounted(async () => {
     console.warn('dialogRef is not set, dialog provider will not be registered.')
   }
   await sleep(500)
-  // 处理自动更新
-  await handleAutoUpdate()
   // 处理彩蛋
   const now = new Date()
   const date = now.getDate()
@@ -212,54 +210,6 @@ watch(itemLanguage, (newLang) => {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateDraggableArea)
 })
-const handleAutoUpdate = async () => {
-  if (!store.userConfig.disable_auto_update && appMode.value !== 'overlay' && !window.androidAPI?.checkUpdate) {
-    try {
-      if (window.electronAPI) {
-        const checkElectronUpdateResponse = await checkElectronUpdates()
-        if (checkElectronUpdateResponse.success) {
-          const latest = checkElectronUpdateResponse.data!.electron
-          const currentElectronVersion = await window.electronAPI.clientVersion
-          if (currentElectronVersion !== latest) {
-            if (await confirm(
-              t('update.message.checked_new_client', latest)
-              + '\n' + t('update.message.ask_update_now')
-            )) {
-              displayCheckUpdatesModal()
-            }
-            return
-          }
-        } else {
-          console.error('检查客户端更新失败:', checkElectronUpdateResponse.message, '\n', checkElectronUpdateResponse)
-        }
-      }
-      const checkAppUpdateResponse = await checkAppUpdates()
-      if (checkAppUpdateResponse.success) {
-        const versionContent = checkAppUpdateResponse.data!
-        if (AppStatus.Version !== versionContent.hqhelper) {
-          if (await confirm(
-            t('update.message.checked_new_hqhelper', versionContent.hqhelper)
-            + '\n' + t('update.message.ask_update_now')
-          )) {
-            if (window.electronAPI) {
-              displayCheckUpdatesModal()
-            } else {
-              const cacheKeys = await caches.keys()
-              for (const name of cacheKeys) {
-                await caches.delete(name)
-              }
-              location.reload()    
-            }
-          }
-        }
-      } else {
-        console.error('检查HqHelper更新失败:', checkAppUpdateResponse.message, '\n', checkAppUpdateResponse)
-      }
-    } catch (err) {
-      console.error('自动更新发生错误', err)
-    }
-  }
-}
 const updateDraggableArea = () => {
   const dragArea = document.getElementById('drag-area')
   const appLayoutHeader = document.getElementById('app-layout-header')
@@ -329,6 +279,8 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
           <div v-if="!isMobile && appMode !== 'overlay'" class="top-actions-wrapper">
             <AppTopActions />
           </div>
+
+          <AutoUpdateNotifier />
 
           <div
             v-if="AppStatus.IsDevOrBeta && !isMobile"

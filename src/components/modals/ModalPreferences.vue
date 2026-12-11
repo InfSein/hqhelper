@@ -510,7 +510,7 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
               type: 'switch'
             },
             {
-              key: 'update_client_builtin.title',
+              key: 'update_client_builtin',
               label: t('preference.update_client_builtin.title'),
               descriptions: [
                 t('preference.update_client_builtin.desc.desc_1'),

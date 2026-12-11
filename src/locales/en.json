@@ -2700,6 +2700,12 @@
       "text_8": "The download of the new client installer will begin shortly, and it may take some time.",
       "text_9": "The installer package will automatically open after the update is successful."
     },
+    "auto_update": {
+      "later": "Later",
+      "ready_content": "A new version is ready. Restart the application to apply the update.",
+      "restart_now": "Restart Now",
+      "title": "Update Ready"
+    },
     "file_name": {
       "client_updater": "Client Update Program"
     },

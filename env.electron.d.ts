@@ -37,6 +37,10 @@ export interface ElectronAPI {
   downloadUpdatePack: (url: string) => Promise<string>;
   /** 从给定URL下载文件，并在下载成功后打开 */
   downloadAndOpen: (url: string, fileName: string) => Promise<string>;
+  /** (v8+) 后台静默下载、校验并准备前端或客户端自动更新 */
+  prepareAutoUpdate?: (request: AutoUpdateRequest) => Promise<AutoUpdateResult>;
+  /** (v8+) 应用已就绪的自动更新；relaunch 为 true 时重启生效，false 时在退出阶段执行 */
+  applyPendingUpdate?: (relaunch?: boolean) => Promise<boolean>;
   /** 下载进度信息回调 */
   onUpdateProgress: (callback: (progressData: ProgressData) => void) => void;
   /** 调用默认浏览器打开给定URL */
@@ -81,6 +85,20 @@ export interface ProgressData {
     msg: string;
     onstage: ProcessStage;
   };
+}
+
+export interface AutoUpdateRequest {
+  kind: "client" | "frontend";
+  version: string;
+  urls: string[];
+  fileName?: string;
+}
+
+export interface AutoUpdateResult {
+  ready: boolean;
+  kind?: "client" | "frontend";
+  version?: string;
+  error?: string;
 }
 
 // 将 `ElectronAPI` 类型暴露到全局 `window` 对象上
