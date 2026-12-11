@@ -360,13 +360,17 @@ const {
   openModal: handleAnalysisItemPrices,
 } = useCostAndBenefit(statementData)
 
-const showStatementSyncButtons = computed(() => {
-  return (
-    !(
-      store.userConfig.receive_third_party_data && store.funcConfig.inventory_use_plugin_data
+const showStatementSyncButton = computed(() => {
+  return store.funcConfig.inventory_workflow_enable_sync || (
+      store.userConfig.receive_third_party_data && store.funcConfig.inventory_use_plugin_data && !!window.wsApi
     ) && selectedAnaTab.value === 'statements'
-  )
 })
+const showStatementRevSyncButton = computed(() => {
+  return store.funcConfig.inventory_workflow_enable_sync_reverse && !(
+      store.userConfig.receive_third_party_data && store.funcConfig.inventory_use_plugin_data && !!window.wsApi
+    ) && selectedAnaTab.value === 'statements'
+})
+
 const handleSetStatementPreparedByInventory = () => {
   if (proStatementInstace?.value?.setPreparedItemsByInventory) {
     proStatementInstace.value.setPreparedItemsByInventory()
@@ -514,7 +518,7 @@ const setInventoryByStatementPrepared = () => {
               [{{ updatingPrice ? t('common.loading') : t('statistics.group.cost_and_benefit.title') }}]
             </a>
             <a
-              v-show="store.funcConfig.inventory_workflow_enable_sync && showStatementSyncButtons"
+              v-show="showStatementSyncButton"
               class="card-title__extra"
               href="javascript:void(0);"
               style="cursor: pointer;"
@@ -524,7 +528,7 @@ const setInventoryByStatementPrepared = () => {
               [{{ t('workflow.text.sync_from_inventory') }}]
             </a>
             <a
-              v-show="store.funcConfig.inventory_workflow_enable_sync_reverse && showStatementSyncButtons"
+              v-show="showStatementRevSyncButton"
               class="card-title__extra"
               href="javascript:void(0);"
               style="cursor: pointer;"
