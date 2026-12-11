@@ -818,6 +818,7 @@
       "login_succeed": "ログイン成功",
       "operate_succeed": "操作は成功しました",
       "page_would_be_reloaded": "変更を適用するため、ページを再読み込みします。",
+      "parse_failed": "クラウドデータの解析に失敗しました。以下のモジュールのデータ形式を確認してください：",
       "please_input_loginname_or_email": "ログイン名またはメールアドレスを入力",
       "please_refresh_and_retry": "ページを再読み込みして再試行してください。",
       "please_upload_first": "まずデータをアップロードしてください。",

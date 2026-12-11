@@ -1,4 +1,6 @@
-import { assignDefaults } from '@/tools'
+import { XivUnpackedItems } from '@/assets/data'
+import { assignDefaults, deepCopy } from '@/tools'
+import { isGameDataLoaded } from '@/tools/game'
 import { fixWorkState as fixHqwbWorkState, type WorkState as HqwbWorkState } from '@/types/workstate/hqworkbench'
 import { fixWorkState as fixMmHelperWorkState, type WorkState as MmHelperWorkState } from '@/types/workstate/mmhelper'
 import { fixWorkState as fixGatherClockWorkState, type WorkState as GatherClockWorkState } from '@/types/workstate/gatherclock'
@@ -6,6 +8,23 @@ import { fixWorkState as fixWorkflowWorkState, type WorkState as WorkflowWorkSta
 import { fixWorkState as fixMacromanageWorkState, type WorkState as MacromanageWorkState } from '@/types/workstate/macromanage'
 import { fixWorkState as fixFashionclothWorkState, type WorkState as FashionclothWorkState } from '@/types/workstate/fchelper'
 import { fixWorkState as fixCsHelperWorkState, type WorkState as CsHelperWorkState } from '@/types/workstate/cshelper'
+
+/** 用户配置中所有页面工作状态字段（供云端同步与导入导出统一剥离/保留） */
+export const USER_CONFIG_WORKSTATE_KEYS = [
+  'hqwb_cache_work_state',
+  'mmhelper_cache_work_state',
+  'gatherclock_cache_work_state',
+  'workflow_cache_work_state',
+  'macromanage_cache_work_state',
+  'fashioncloth_cache_work_state',
+  'cshelper_cache_work_state',
+] as const
+
+/** 已废弃的历史工作状态字段 */
+export const LEGACY_USER_CONFIG_WORKSTATE_KEYS = [
+  'cache_work_state',
+  'fthelper_cache_work_state',
+] as const
 
 export type UserConfigKey = "general" | "appearance" | "enhancements" | "performance" | "special" | "update"
 
@@ -223,6 +242,8 @@ export const fixUserConfig = (config?: UserConfigModel) => {
     } else if (systemLanguage.startsWith('ja')) {
       config.language_ui = 'ja'
     }
+  } else {
+    config = deepCopy(config)
   }
 
   // 处理旧版本(2.x.x)设置项
@@ -231,11 +252,16 @@ export const fixUserConfig = (config?: UserConfigModel) => {
     delete oldConf.cache_work_state
   }
   if (oldConf.fthelper_cache_work_state) {
-    config.mmhelper_cache_work_state = fixMmHelperWorkState(oldConf.fthelper_cache_work_state)
+    if (!config.mmhelper_cache_work_state) {
+      config.mmhelper_cache_work_state = fixMmHelperWorkState(oldConf.fthelper_cache_work_state)
+    }
     delete oldConf.fthelper_cache_work_state
   }
   if (oldConf.inventory_ws_token_encoded) {
-    config.tpd_ws_token = decodeInventoryToken(oldConf.inventory_ws_token_encoded)
+    if (!config.tpd_ws_token) {
+      config.tpd_ws_token = decodeInventoryToken(oldConf.inventory_ws_token_encoded)
+    }
+    delete oldConf.inventory_ws_token_encoded
   }
 
   // 处理结构体设置项
@@ -251,6 +277,46 @@ export const fixUserConfig = (config?: UserConfigModel) => {
     config.notebook_action_buttons.push('add_to_workflow')
   }
 
+  // 清理制作笔记收藏配方中已从数据库或配方表移除的旧物品 ID
+  if (Array.isArray(config.notebook_starred_recipes)) {
+    const hasLoaded = isGameDataLoaded()
+    const seen = new Set<number>()
+    const cleanedStarred: number[] = []
+    for (const rawId of config.notebook_starred_recipes) {
+      const id = Number(rawId)
+      if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue
+      if (hasLoaded && !XivUnpackedItems[id]?.rids?.length) continue
+      seen.add(id)
+      cleanedStarred.push(id)
+      if (cleanedStarred.length >= 100) break
+    }
+    config.notebook_starred_recipes = cleanedStarred
+  } else {
+    config.notebook_starred_recipes = []
+  }
+
+  // 校验自定队列数组结构
+  if (Array.isArray(config.notebook_custom_queues)) {
+    config.notebook_custom_queues = config.notebook_custom_queues.filter(
+      q => q && typeof q === 'object' && typeof q.code === 'string' && q.code.length > 0
+    ).map(q => ({
+      name: typeof q.name === 'string' ? q.name : '',
+      code: q.code,
+    }))
+  } else {
+    config.notebook_custom_queues = []
+  }
+
   // 处理其他的设置项
-  return assignDefaults(defaultUserConfig, config || {}) as UserConfigModel
+  const fixed = assignDefaults(deepCopy(defaultUserConfig), config || {}) as UserConfigModel
+  if (!['zh', 'en', 'ja'].includes(fixed.language_ui)) {
+    fixed.language_ui = 'zh'
+  }
+  if (!['auto', 'zh', 'en', 'ja'].includes(fixed.language_item)) {
+    fixed.language_item = 'auto'
+  }
+  if (!['hqwb', 'workflow'].includes(fixed.default_homepage)) {
+    fixed.default_homepage = 'hqwb'
+  }
+  return fixed
 }

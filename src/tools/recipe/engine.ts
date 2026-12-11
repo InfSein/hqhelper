@@ -90,12 +90,14 @@ function accumulateBaseMaterials(
 export function doCal(
   targets: Record<number, number>,
 ): RecipeCalculateResult {
-  // 提取顶层有效目标
+  // 提取顶层有效目标（跳过已从数据库中移除的无效物品 ID）
+  const hasLoadedItems = Object.keys(XivUnpackedItems).length > 0
   const ls: Record<number, number> = {}
   for (const idStr in targets) {
     const id = Number(idStr)
     const count = targets[id]
-    if (count > 0) {
+    if (count > 0 && Number.isInteger(id) && id > 0) {
+      if (hasLoadedItems && !XivUnpackedItems[id]) continue
       ls[id] = count
     }
   }

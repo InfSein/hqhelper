@@ -829,6 +829,7 @@
       "login_succeed": "登录成功",
       "operate_succeed": "操作成功",
       "page_would_be_reloaded": "页面将重载以应用更改。",
+      "parse_failed": "云端数据解析失败，以下模块的数据格式错误：",
       "please_input_loginname_or_email": "请输入登录名或邮箱",
       "please_refresh_and_retry": "请考虑刷新页面以重试。",
       "please_upload_first": "请先上传数据。",

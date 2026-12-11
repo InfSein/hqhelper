@@ -9,6 +9,7 @@ import TooltipButton from '@/components/ui/TooltipButton.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { XivUnpackedFashionClothes } from '@/assets/data'
+import { isValidItemId } from '@/tools/game'
 import { getItemInfo } from '@/tools/item'
 
 const store = useStore()
@@ -18,6 +19,17 @@ const patchModel = defineModel<string>('patch', { required: true })
 const itemSelected = defineModel<Record<number, number>>('itemSelected', { required: true })
 
 const emits = defineEmits(['joinWorkflow'])
+
+const fashionClothesGroups = computed(() => {
+  const result: Record<string, number[]> = {}
+  for (const [patch, items] of Object.entries(XivUnpackedFashionClothes)) {
+    const validItems = items.filter(id => isValidItemId(id))
+    if (validItems.length) {
+      result[patch] = validItems
+    }
+  }
+  return result
+})
 
 const handleClearSelections = () => {
   for (const id in itemSelected.value) {
@@ -40,7 +52,7 @@ const handleJoinWorkflow = () => {
 
       <n-tabs v-model:value="patchModel" type="line" animated>
         <n-tab-pane
-          v-for="(items, patch) in XivUnpackedFashionClothes"
+          v-for="(items, patch) in fashionClothesGroups"
           :key="'FashionClothes-' + patch"
           :name="patch"
           :tab="t('common.patch_x', patch)"

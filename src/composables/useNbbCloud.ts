@@ -171,8 +171,15 @@ export const useNbbCloud = () => {
     return `list-${AppStatus.Version}-${Date.now()}`
   }
   const resolveListTitle = (title: string) => {
-    const uploadVersion = title.split('-')[1]
-    const uploadTime = Number(title.split('-')[2]) || 0
+    if (!title || typeof title !== 'string') {
+      return {
+        uploadVersion: '',
+        uploadTime: 0,
+      }
+    }
+    const parts = title.split('-')
+    const uploadTime = parts.length >= 3 ? (Number(parts[parts.length - 1]) || 0) : 0
+    const uploadVersion = parts.length >= 3 ? parts.slice(1, -1).join('-') : (parts[1] || '')
     return {
       uploadVersion,
       uploadTime,

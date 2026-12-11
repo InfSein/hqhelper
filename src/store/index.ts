@@ -27,7 +27,7 @@ export const useStore = defineStore('main', {
     },
     setFuncConfig(value: FuncConfigModel) {
       this.funcConfig = fixFuncConfig(value)
-      setItem(StorageKeys.FuncConfig, value)
+      setItem(StorageKeys.FuncConfig, this.funcConfig)
     },
     reloadFuncConfig() {
       this.funcConfig = fixFuncConfig(getItem<FuncConfigModel>(StorageKeys.FuncConfig))
@@ -38,7 +38,7 @@ export const useStore = defineStore('main', {
     },
     setCloudConfig(value: CloudConfigModel) {
       this.cloudConfig = fixCloudConfig(value)
-      setItem(StorageKeys.CloudConfig, value)
+      setItem(StorageKeys.CloudConfig, this.cloudConfig)
     },
     reloadCloudConfig() {
       this.cloudConfig = fixCloudConfig(getItem<CloudConfigModel>(StorageKeys.CloudConfig))
@@ -49,7 +49,7 @@ export const useStore = defineStore('main', {
     },
     setMainCache(value: MainCacheModel) {
       this.mainCache = fixMainCache(value)
-      setItem(StorageKeys.MainCache, value)
+      setItem(StorageKeys.MainCache, this.mainCache)
     },
     reloadMainCache() {
       this.mainCache = fixMainCache(getItem<MainCacheModel>(StorageKeys.MainCache))

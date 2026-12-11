@@ -3,7 +3,7 @@ import { useLocale } from '@/composables/useLocale'
 import {
   HqData,
   XivJobs,
-  type XivPatchVer,
+  type HqDataVer,
 } from '@/assets/data'
 import type { GearSelections } from '@/types/game/gear'
 import type { RecommItemGroup, ItemInfo } from '@/types/item'
@@ -146,9 +146,12 @@ export function useAppCore() {
    */
   const calGearSelections = (
     input: GearSelections,
-    patch: XivPatchVer = '7.0',
+    patch?: string,
   ): StatementData | undefined => {
-    const patchData = HqData.patches[patch]
+    if (!patch) {
+      return undefined
+    }
+    const patchData = (HqData.patches as Record<string, HqDataVer | null>)[patch]
     if (!patchData) {
       return undefined
     }

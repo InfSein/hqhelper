@@ -41,6 +41,9 @@ const pageData = computed(() => {
   const itemGroupMap : Record<number, number[]> = {}
 
   Object.values(XivUnpackedCollectableSubmissions).forEach(item => {
+    const itemInfo = getItemInfo(item.id)
+    if (!itemInfo.valid || !itemInfo.craftInfo?.jobId) return
+
     if (item.rewardScrip === ExpansionSpecialItems.crafterScripGreater) {
       greaterOptions.push(item.id)
     } else if (item.rewardScrip === ExpansionSpecialItems.crafterScripLesser) {
@@ -49,7 +52,6 @@ const pageData = computed(() => {
       console.warn('unknown item', item)
     }
 
-    const itemInfo = getItemInfo(item.id)
     itemGroupMap[itemInfo.craftInfo.jobId] ??= []
     itemGroupMap[itemInfo.craftInfo.jobId].push(item.id)
   })

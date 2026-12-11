@@ -818,6 +818,7 @@
       "login_succeed": "Login successful",
       "operate_succeed": "Operation successful",
       "page_would_be_reloaded": "The page will reload to apply the changes.",
+      "parse_failed": "Failed to parse cloud data. Please verify the data format of the following modules:",
       "please_input_loginname_or_email": "Please input login name or email",
       "please_refresh_and_retry": "Please consider refreshing the page to retry.",
       "please_upload_first": "Please upload data first.",

@@ -11,6 +11,8 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useAppModals } from '@/composables/useAppModals'
 import { HqData } from '@/assets/data'
 import { useAppCore } from '@/composables/useAppCore'
+import { isValidItemId } from '@/tools/game'
+import { fixWorkState } from '@/types/workstate/mmhelper'
 
 const store = useStore()
 const { t } = useLocale()
@@ -19,19 +21,13 @@ const { calItems } = useAppCore()
 const { joinItemsToWorkflow } = useAppModals()
 const NAIVE_UI_MESSAGE = useMessage()
 
-const workState = ref({
-  patch: '7.4',
-  hidePrecraftMaterials: false,
-  itemSelected: {} as Record<number, number>
-})
+const workState = ref(fixWorkState())
 
 const disable_workstate_cache = store.userConfig.disable_workstate_cache ?? false
 if (!disable_workstate_cache) {
   const cachedWorkState = store.userConfig.mmhelper_cache_work_state
   if (cachedWorkState && JSON.stringify(cachedWorkState).length > 2) {
-    workState.value = cachedWorkState
-    // 处理新加参数与旧缓存的兼容逻辑
-    workState.value.hidePrecraftMaterials ??= (cachedWorkState?.hidePrecraftMaterials || false)
+    workState.value = fixWorkState(cachedWorkState)
   }
 
   // todo - 留意性能：深度侦听需要遍历被侦听对象中的所有嵌套的属性，当用于大型数据结构时，开销很大
@@ -52,11 +48,13 @@ if (!disable_workstate_cache) {
 
 const fixItemSelections = () => {
   HqData.meals.forEach(item => {
+    if (!isValidItemId(item)) return
     if (workState.value.itemSelected[item] === undefined) {
       workState.value.itemSelected[item] = 0
     }
   })
   HqData.medicines.forEach(item => {
+    if (!isValidItemId(item)) return
     if (workState.value.itemSelected[item] === undefined) {
       workState.value.itemSelected[item] = 0
     }

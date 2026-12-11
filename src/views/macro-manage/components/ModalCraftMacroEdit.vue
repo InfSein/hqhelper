@@ -27,7 +27,7 @@ import { useLocale } from '@/composables/useLocale'
 import useConfig from '@/composables/useConfig'
 import { useDialog } from '@/composables/useDialog'
 import useMacroHelper from '@/views/macro-manage/composables/useMacroHelper'
-import { XivCraftActions } from '@/assets/data'
+import { XivCraftActions, type XivCraftAction } from '@/assets/data'
 import { deepCopy, findDuplicatesFromArray } from '@/tools'
 import { getItemInfo } from '@/tools/item'
 import { decompress } from 'xiv-cac-utils'
@@ -101,7 +101,10 @@ const modalTitle = computed(() => {
   return props.action === 'add' ? t('macro_manage.text.add_macro') : t('macro_manage.text.edit_macro')
 })
 const craftActionsMacroLines = computed(() => {
-  const macros = exportCraftMacroText(formCraftActions.value.map(action => XivCraftActions[action.val]))
+  const validActions = formCraftActions.value
+    .map(action => XivCraftActions[action.val])
+    .filter((action): action is XivCraftAction => !!action)
+  const macros = exportCraftMacroText(validActions)
   return macros[`macros_${formCraftActionsExportLang.value}`].map(str => str.split('\r\n')).flat()
 })
 
@@ -209,7 +212,7 @@ const handleSave = async () => {
   if (duplicateInRelateItems.length) {
     const diList = duplicateInRelateItems.map(itemval => {
       if (typeof itemval === 'number') {
-        return getItemInfo(itemval)[`name_${itemLanguage.value}`]
+        return getItemInfo(itemval)[`name_${itemLanguage.value}`] || String(itemval)
       } else {
         return itemval
       }
@@ -542,6 +545,7 @@ const handleSave = async () => {
                     style="line-height: 1;"
                   >
                     <CraftActionButton
+                      v-if="XivCraftActions[item.val]"
                       :craft-action="XivCraftActions[item.val]"
                       :btn-size="48"
                     />

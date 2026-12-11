@@ -1,8 +1,9 @@
-import type { XivCraftAction } from '@/assets/data'
+import { XivCraftActions, type XivCraftAction } from '@/assets/data'
 import {
   assignDefaults,
-  deepCopy
+  deepCopy,
 } from '@/tools'
+import { isValidItemId } from '@/tools/game'
 import { getItemInfo } from '@/tools/item'
 import type { ItemInfo } from '@/types/item'
 
@@ -95,6 +96,7 @@ export const extractRecipeDifficulties = (relateItems: (number | string)[]): Rec
 
 /**
  * 准备宏数据以保存。处理默认名称、requirements 的清零逻辑及配方难度提取。
+ * 若关联物品中包含已从数据库移除的历史物品 ID，保留原有已缓存的配方难度并合并当前有效物品的配方难度。
  * @param macro 宏对象
  * @param defaultName 当 name 为空时使用的默认名称
  */
@@ -104,7 +106,20 @@ export const prepareMacroForSave = (macro: RecordedCraftMacro, defaultName: stri
   if (!macro.requirements.control) delete macro.requirements.control
   if (!macro.requirements.cp) delete macro.requirements.cp
   if (macro.relateItems) {
-    macro.recipeDifficulties = extractRecipeDifficulties(macro.relateItems)
+    const extracted = extractRecipeDifficulties(macro.relateItems)
+    const hasRemovedItemId = macro.relateItems.some(item => typeof item === 'number' && !isValidItemId(item))
+    if (hasRemovedItemId && Array.isArray(macro.recipeDifficulties) && macro.recipeDifficulties.length > 0) {
+      const merged = [...macro.recipeDifficulties]
+      for (const diff of extracted) {
+        const exists = merged.some(
+          d => d.durability === diff.durability && d.progress === diff.progress && d.quality === diff.quality
+        )
+        if (!exists) merged.push(diff)
+      }
+      macro.recipeDifficulties = merged
+    } else {
+      macro.recipeDifficulties = extracted
+    }
   }
 }
 
@@ -140,14 +155,53 @@ export const defaultWorkState: WorkState = {
   presetCReqs: [],
 }
 
-export const fixWorkState = (state?: WorkState) : WorkState => {
-  const _state = assignDefaults(defaultWorkState, state || {}) as WorkState
-  if (_state.recordedCraftMacros) {
-    _state.recordedCraftMacros.forEach(macro => {
-      if (!macro.recipeDifficulties) {
-        macro.recipeDifficulties = extractRecipeDifficulties(macro.relateItems || [])
-      }
-    })
+export const fixWorkState = (state?: WorkState): WorkState => {
+  const _state = assignDefaults(deepCopy(defaultWorkState), deepCopy(state || {})) as WorkState
+  if (!['zh', 'en', 'ja'].includes(_state.macroItemLanguage)) {
+    _state.macroItemLanguage = 'zh'
+  }
+  if (!Array.isArray(_state.recordedCraftMacros)) {
+    _state.recordedCraftMacros = []
+  } else {
+    _state.recordedCraftMacros = _state.recordedCraftMacros
+      .filter((macro): macro is RecordedCraftMacro => !!macro && typeof macro === 'object')
+      .slice(0, _VAR_MACRO_MAXAMOUNT)
+      .map(macro => {
+        const relateItems = Array.isArray(macro.relateItems)
+          ? macro.relateItems.filter((item): item is number | string => typeof item === 'number' || typeof item === 'string')
+          : []
+        const tags = Array.isArray(macro.tags)
+          ? macro.tags.filter((tag): tag is string => typeof tag === 'string')
+          : []
+        // 过滤已从游戏技能表移除的技能 ID，防止宏展开/CP计算崩溃
+        const craftActions = Array.isArray(macro.craftActions)
+          ? macro.craftActions.filter((actionId): actionId is number => typeof actionId === 'number' && !!XivCraftActions[actionId])
+          : []
+        const recipeDifficulties = Array.isArray(macro.recipeDifficulties)
+          ? macro.recipeDifficulties.filter(
+            d => d && typeof d === 'object'
+              && typeof d.durability === 'number'
+              && typeof d.progress === 'number'
+              && typeof d.quality === 'number'
+          )
+          : extractRecipeDifficulties(relateItems)
+        return {
+          id: typeof macro.id === 'number' ? macro.id : -1,
+          name: typeof macro.name === 'string' ? macro.name : '',
+          remark: typeof macro.remark === 'string' ? macro.remark : '',
+          relateItems,
+          tags,
+          requirements: macro.requirements && typeof macro.requirements === 'object' ? macro.requirements : {},
+          craftActions,
+          recipeDifficulties,
+        }
+      })
+  }
+  if (!Array.isArray(_state.presetTags)) {
+    _state.presetTags = []
+  }
+  if (!Array.isArray(_state.presetCReqs)) {
+    _state.presetCReqs = []
   }
   return _state
 }

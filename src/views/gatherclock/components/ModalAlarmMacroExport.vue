@@ -146,13 +146,14 @@ const macro = computed(() => {
   if (alarmMacroOptions.value.noRepeat) repeat = ''
   itemTreeCheckedKeys.value.forEach(itemId => {
     const item = getItemInfo(itemId)
+    if (!item.valid || !item.gatherInfo?.timeLimitInfo?.length) return
     let alarmName = getItemName(item)
 
     if (alarmMacroOptions.value.containsMapName) {
       alarmName = `${getPlaceName(item)}-${alarmName}`
     }
-    if (alarmMacroOptions.value.containsAetheryteName) {
-      alarmName = `${item.gatherInfo.recommAetheryte![`name_${itemLanguage.value}`]}-${alarmName}`
+    if (alarmMacroOptions.value.containsAetheryteName && item.gatherInfo.recommAetheryte) {
+      alarmName = `${item.gatherInfo.recommAetheryte[`name_${itemLanguage.value}`]}-${alarmName}`
     }
     if (alarmMacroOptions.value.containsJobName) {
       alarmName = `${getJobName(XivJobs[item.gatherInfo.jobId])}-${alarmName}`

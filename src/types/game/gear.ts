@@ -58,27 +58,33 @@ export const defaultGearSelections : GearSelections = {
   rings: {} as Record<AccessoryAffix, number>,
 }
 
+const normalizeGearCount = (value: unknown): number => {
+  const num = Number(value)
+  if (!Number.isFinite(num) || num <= 0) return 0
+  return Math.floor(num)
+}
+
 export const fixGearSelections = (gears?: GearSelections) => {
-  if (!gears) {
-    gears = deepCopy(defaultGearSelections)
-  }
+  const source = gears ?? deepCopy(defaultGearSelections)
+  const result = deepCopy(defaultGearSelections)
+
   const XivJobIds = Object.keys(XivJobs).map(jobId => parseInt(jobId))
   XivJobIds.forEach(jobId => {
-    gears.mainHand[jobId] |= 0
-    gears.offHand[jobId] |= 0
+    result.mainHand[jobId] = normalizeGearCount(source?.mainHand?.[jobId])
+    result.offHand[jobId] = normalizeGearCount(source?.offHand?.[jobId])
   })
   attireAffixes.forEach(affix => {
-    gears.headAttire[affix] |= 0
-    gears.bodyAttire[affix] |= 0
-    gears.handsAttire[affix] |= 0
-    gears.legsAttire[affix] |= 0
-    gears.feetAttire[affix] |= 0
+    result.headAttire[affix] = normalizeGearCount(source?.headAttire?.[affix])
+    result.bodyAttire[affix] = normalizeGearCount(source?.bodyAttire?.[affix])
+    result.handsAttire[affix] = normalizeGearCount(source?.handsAttire?.[affix])
+    result.legsAttire[affix] = normalizeGearCount(source?.legsAttire?.[affix])
+    result.feetAttire[affix] = normalizeGearCount(source?.feetAttire?.[affix])
   })
   accessoryAffixes.forEach(affix => {
-    gears.earrings[affix] |= 0
-    gears.necklace[affix] |= 0
-    gears.wrist[affix] |= 0
-    gears.rings[affix] |= 0
+    result.earrings[affix] = normalizeGearCount(source?.earrings?.[affix])
+    result.necklace[affix] = normalizeGearCount(source?.necklace?.[affix])
+    result.wrist[affix] = normalizeGearCount(source?.wrist?.[affix])
+    result.rings[affix] = normalizeGearCount(source?.rings?.[affix])
   })
-  return gears
+  return result
 }

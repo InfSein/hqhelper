@@ -11,7 +11,7 @@ import { useAppCore } from '@/composables/useAppCore'
 import { getPatchData } from '@/tools/game'
 import { fixGearSelections } from '@/types/game/gear'
 import type { AttireAffix, AccessoryAffix, GearSelections } from '@/types/game/gear'
-import type { WorkState } from '@/types/workstate/hqworkbench'
+import { fixWorkState, type WorkState } from '@/types/workstate/hqworkbench'
 
 const store = useStore()
 const { t } = useLocale()
@@ -19,11 +19,7 @@ const NAIVE_UI_MESSAGE = useMessage()
 const { calGearSelections } = useAppCore()
 const { joinItemsToWorkflow } = useAppModals()
 
-const workState = ref<WorkState>({
-  patch: undefined,
-  job: undefined,
-  gears: fixGearSelections(),
-})
+const workState = ref<WorkState>(fixWorkState())
 
 const gearSelectionPanel = ref<InstanceType<typeof GearSelectionPanel>>()
 
@@ -31,9 +27,7 @@ const disable_workstate_cache = store.userConfig.disable_workstate_cache ?? fals
 if (!disable_workstate_cache) {
   const cachedWorkState = store.userConfig.hqwb_cache_work_state
   if (cachedWorkState && JSON.stringify(cachedWorkState).length > 2) {
-    workState.value = cachedWorkState
-    fixGearSelections(workState.value.gears)
-    // Compatible with older version caching
+    workState.value = fixWorkState(cachedWorkState)
   }
 
   // todo - 留意性能：深度侦听需要遍历被侦听对象中的所有嵌套的属性，当用于大型数据结构时，开销很大
@@ -91,10 +85,10 @@ const affixes = computed((): { attire: AttireAffix | "", accessory: AccessoryAff
   }
 })
 const patchData = computed(() => {
-  return getPatchData(workState.value.patch as XivPatchVer) ?? undefined
+  return getPatchData(workState.value.patch) ?? undefined
 })
 const statistics = computed(() => {
-  return calGearSelections(workState.value.gears, (workState.value.patch || '7.0') as XivPatchVer)
+  return calGearSelections(workState.value.gears, workState.value.patch)
 })
 const aethersands = computed(() => {
   return Object.keys(patchData.value?.reduces ?? []).map(Number)

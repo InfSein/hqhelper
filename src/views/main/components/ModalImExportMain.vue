@@ -13,7 +13,8 @@ import ModalConfirmImportMain from './ModalConfirmImportMain.vue'
 import HelpButton from '@/components/ui/HelpButton.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
-import { XivPatchVers, type XivPatchVer } from '@/assets/data'
+import { type XivPatchVer } from '@/assets/data'
+import { getFirstAvailablePatch, isValidPatchVer } from '@/tools/game'
 import type { ItemInfo } from '@/types/item'
 import { export2Excel, importExcel } from '@/tools/excel'
 import type { StatementData } from '@/types/core'
@@ -60,10 +61,10 @@ watch(exportItemPrices, async(newVal, oldVal) => {
 })
 
 const defaultPatch = computed(() => {
-  if (props.patchSelected) {
+  if (isValidPatchVer(props.patchSelected)) {
     return props.patchSelected
   }
-  return XivPatchVers[0]
+  return getFirstAvailablePatch()
 })
 
 const handleExportExcel = async () => {

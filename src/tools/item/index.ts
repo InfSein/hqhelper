@@ -98,13 +98,13 @@ export const getItemNameRevertMap = () => {
  */
 export const sortItems = (items: ItemInfo[], by: "recipeOrder" | "recipeOrderSearch" | "itemId") => {
   if (by === 'recipeOrder') {
-    return items.sort((a, b) => 
-      (a.craftInfo.craftLevel - b.craftInfo.craftLevel) ||
-      (a.craftInfo.starCount - b.craftInfo.starCount) ||
-      (a.craftInfo.rLv - b.craftInfo.rLv) ||
-      (a.craftInfo.recipeOrder - b.craftInfo.recipeOrder) ||
-      (a.uiTypeOrder - b.uiTypeOrder) ||
-      (a.sortOrder - b.sortOrder) ||
+    return items.sort((a, b) =>
+      ((a.craftInfo?.craftLevel ?? 0) - (b.craftInfo?.craftLevel ?? 0)) ||
+      ((a.craftInfo?.starCount ?? 0) - (b.craftInfo?.starCount ?? 0)) ||
+      ((a.craftInfo?.rLv ?? 0) - (b.craftInfo?.rLv ?? 0)) ||
+      ((a.craftInfo?.recipeOrder ?? 0) - (b.craftInfo?.recipeOrder ?? 0)) ||
+      ((a.uiTypeOrder ?? 0) - (b.uiTypeOrder ?? 0)) ||
+      ((a.sortOrder ?? 0) - (b.sortOrder ?? 0)) ||
       (a.id - b.id)
     )
   } else {
@@ -415,10 +415,12 @@ export const getItemInfo = (item: `${number}` | number, amount = 0) => {
  */
 export const item_map2list = (itemMap: Record<number, number>): ItemInfo[] => {
   const list: ItemInfo[] = []
+  const hasLoadedItems = Object.keys(XivUnpackedItems).length > 0
   for (const _id in itemMap) {
     const id = Number(_id)
     const amount = itemMap[id]
-    if (amount > 0) {
+    if (amount > 0 && Number.isInteger(id) && id > 0) {
+      if (hasLoadedItems && !XivUnpackedItems[id]) continue
       list.push(getItemInfo(id, amount))
     }
   }

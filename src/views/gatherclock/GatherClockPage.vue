@@ -18,7 +18,6 @@ import { useEorzeaTime } from '@/composables/useEorzeaTime'
 import { useResponsive } from '@/composables/useResponsive'
 import { XivJobs, type XivJob } from '@/assets/data'
 import { playAudio } from '@/tools'
-import { getItemInfo } from '@/tools/item'
 import type { ItemInfo, ItemGroup } from '@/types/item'
 import { getLimitedGatherings } from '@/tools/game'
 import {
@@ -295,7 +294,8 @@ onMounted(() => {
       ) {
         const itemsNeedAlarm : ItemInfo[] = []
         workState.value.subscribedItems.forEach(itemId => {
-          const itemInfo = getItemInfo(itemId)
+          const itemInfo = limitedGatheringsMap.value.allItems[itemId]
+          if (!itemInfo) return
           let needAlarm = false
           if (itemInfo.gatherInfo?.timeLimitInfo?.length) {
             itemInfo.gatherInfo.timeLimitInfo.forEach(timeLimitInfo => {
@@ -790,7 +790,7 @@ const handleShowAlarmMacroExportModal = () => {
               <span v-else-if="patch.key === 'subscribed'">
                 <i class="xiv e05f"></i>
               </span>
-              <span v-else-if="patch.key.includes('~690')">
+              <span v-else-if="patch.key.includes('~')">
                 <i class="xiv collectables"></i>
               </span>
               <span v-else>

@@ -486,7 +486,9 @@ const currContentGroups = computed(() => currMenus.value?.[props.selectedContent
 const currSelectedItem = computed(() => {
   const itemId = props.selectedItem
   if (!itemId) return null
-  return getItemInfo(itemId)
+  const itemInfo = getItemInfo(itemId)
+  if (!itemInfo.valid || !itemInfo.craftInfo?.recipeId) return null
+  return itemInfo
 })
 
 const skipMenuSwitchEffect = ref(false)
@@ -501,6 +503,13 @@ const onNotebookMenuSwitched = () => {
   emit('update:selectedContentGroup', firstKey)
 }
 watch(() => props.selectedMenu, onNotebookMenuSwitched)
+// 兜底校验：当旧缓存中的分类组键在当前菜单中已不存在时，自动切至首个可用分组
+watch(currMenus, (menus) => {
+  const keys = Object.keys(menus) as `i_${number}`[]
+  if (keys.length > 0 && !menus[props.selectedContentGroup]) {
+    emit('update:selectedContentGroup', keys[0])
+  }
+}, { immediate: true })
 
 const showMobileRecipeDrawer = ref(false)
 const handleItemClick = (itemId: number) => {
@@ -1257,13 +1266,16 @@ interface CustomListEntry {
 const customLists = computed<CustomListEntry[]>(() => {
   return XivRecipeCustomLists.map((customList, index) => {
     const name = customList[`name_${itemLanguage.value}`] || customList.name_zh || ''
-    const itemsMap = decodeShareCode(customList.code) || {}
+    const rawItemsMap = decodeShareCode(customList.code) || {}
+    const itemsMap: Record<number, number> = {}
     const items: ItemInfo[] = []
-    for (const [idStr, amount] of Object.entries(itemsMap)) {
-      const itemInfo = getItemInfo(Number(idStr))
-      if (itemInfo && itemInfo.id) {
+    for (const [idStr, amount] of Object.entries(rawItemsMap)) {
+      const id = Number(idStr)
+      const itemInfo = getItemInfo(id)
+      if (itemInfo.valid && itemInfo.craftInfo?.recipeId) {
         itemInfo.amount = amount
         items.push(itemInfo)
+        itemsMap[id] = amount
       }
     }
     sortItems(items, 'recipeOrder')
@@ -1328,7 +1340,7 @@ const starredItems = computed<ItemInfo[]>(() => {
   const items: ItemInfo[] = []
   for (const id of ids) {
     const itemInfo = getItemInfo(id)
-    if (itemInfo && itemInfo.id) {
+    if (itemInfo.valid && itemInfo.craftInfo?.recipeId) {
       items.push(itemInfo)
     }
   }
@@ -1378,13 +1390,16 @@ const userCustomQueues = computed<CustomListEntry[]>(() => {
   const queues = store.userConfig.notebook_custom_queues || []
   return queues.map((q, index) => {
     const name = q.name || t('workflow.custom_queue.default_name', { num: index + 1 })
-    const itemsMap = decodeShareCode(q.code) || {}
+    const rawItemsMap = decodeShareCode(q.code) || {}
+    const itemsMap: Record<number, number> = {}
     const items: ItemInfo[] = []
-    for (const [idStr, amount] of Object.entries(itemsMap)) {
-      const itemInfo = getItemInfo(Number(idStr))
-      if (itemInfo && itemInfo.id) {
+    for (const [idStr, amount] of Object.entries(rawItemsMap)) {
+      const id = Number(idStr)
+      const itemInfo = getItemInfo(id)
+      if (itemInfo.valid && itemInfo.craftInfo?.recipeId) {
         itemInfo.amount = amount
         items.push(itemInfo)
+        itemsMap[id] = amount
       }
     }
     const sortBy = store.userConfig.notebook_item_sortby || 'recipeOrder'

@@ -62,29 +62,46 @@ const getPatchName = (patch: XivPatch) => {
 }
 
 const patchPatterns = computed(() => {
-  return [
-    t('main.select_patch.info.info_2', {
-      patch: XivPatches[0].v, ilv: XivPatches[0].life_hq_il
-    }),
-    t('main.select_patch.info.info_3', {
-      patch: XivPatches[0].v_sub, ilv: XivPatches[0].combat_hq_il
-    })    ,
-    t('main.select_patch.info.info_4', {
-      patch: XivPatches[1].v, ilv: XivPatches[1].life_hq_il
-    }),
-    t('main.select_patch.info.info_3', {
-      patch: XivPatches[2].v, ilv: XivPatches[2].combat_hq_il
-    }),
-    t('main.select_patch.info.info_5', {
-      patch: XivPatches[3].v, ilv: XivPatches[3].life_hq_il
-    }),
-    t('main.select_patch.info.info_3', {
-      patch: XivPatches[4].v, ilv: XivPatches[4].combat_hq_il
-    }),
-    t('main.select_patch.info.info_6', {
-      patch: '7.5',
-    }),
-  ]
+  const patterns: string[] = []
+  if (XivPatches[0]) {
+    if (XivPatches[0].life_hq_il) {
+      patterns.push(t('main.select_patch.info.info_2', {
+        patch: XivPatches[0].v, ilv: XivPatches[0].life_hq_il,
+      }))
+    }
+    if (XivPatches[0].v_sub && XivPatches[0].combat_hq_il) {
+      patterns.push(t('main.select_patch.info.info_3', {
+        patch: XivPatches[0].v_sub, ilv: XivPatches[0].combat_hq_il,
+      }))
+    }
+  }
+  if (XivPatches[1]?.life_hq_il) {
+    patterns.push(t('main.select_patch.info.info_4', {
+      patch: XivPatches[1].v, ilv: XivPatches[1].life_hq_il,
+    }))
+  }
+  if (XivPatches[2]?.combat_hq_il) {
+    patterns.push(t('main.select_patch.info.info_3', {
+      patch: XivPatches[2].v, ilv: XivPatches[2].combat_hq_il,
+    }))
+  }
+  if (XivPatches[3]?.life_hq_il) {
+    patterns.push(t('main.select_patch.info.info_5', {
+      patch: XivPatches[3].v, ilv: XivPatches[3].life_hq_il,
+    }))
+  }
+  if (XivPatches[4]?.combat_hq_il) {
+    patterns.push(t('main.select_patch.info.info_3', {
+      patch: XivPatches[4].v, ilv: XivPatches[4].combat_hq_il,
+    }))
+  }
+  const majorVer = XivPatches[0]?.v?.split('.')[0]
+  if (majorVer) {
+    patterns.push(t('main.select_patch.info.info_6', {
+      patch: `${majorVer}.5`,
+    }))
+  }
+  return patterns
 })
 const router = useRouter()
 

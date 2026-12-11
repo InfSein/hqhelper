@@ -35,6 +35,8 @@ import { fixWorkState as fixMmHelperWorkState } from '@/types/workstate/mmhelper
 import { fixWorkState as fixWorkflowWorkState } from '@/types/workstate/workflow'
 import { fixWorkState as fixHqwbWorkState } from '@/types/workstate/hqworkbench'
 import { fixWorkState as fixGatherclockWorkState } from '@/types/workstate/gatherclock'
+import { fixWorkState as fixFashionclothWorkState } from '@/types/workstate/fchelper'
+import { fixWorkState as fixCsHelperWorkState } from '@/types/workstate/cshelper'
 import { dbKey } from '@/utils/app.idb'
 
 const appForceUpdate = inject<() => {}>('appForceUpdate') ?? (() => {})
@@ -1186,6 +1188,8 @@ const handleSave = async () => {
     formUserConfigData.value.mmhelper_cache_work_state = fixMmHelperWorkState()
     formUserConfigData.value.gatherclock_cache_work_state = fixGatherclockWorkState()
     formUserConfigData.value.workflow_cache_work_state = fixWorkflowWorkState()
+    formUserConfigData.value.fashioncloth_cache_work_state = fixFashionclothWorkState()
+    formUserConfigData.value.cshelper_cache_work_state = fixCsHelperWorkState()
   }
   const newUserConfig = fixUserConfig(formUserConfigData.value)
   store.setUserConfig(newUserConfig)

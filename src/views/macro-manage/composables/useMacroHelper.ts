@@ -167,7 +167,9 @@ const useMacroHelper = () => {
         return item
       }
     })
-    const craftActions = macro.craftActions.map(actionid => XivCraftActions[actionid])
+    const craftActions = macro.craftActions
+      .map(actionid => XivCraftActions[actionid])
+      .filter((action): action is XivCraftAction => !!action)
     const cpRequirement = calMacroCpCost(craftActions)
 
     return {

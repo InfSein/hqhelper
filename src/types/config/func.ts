@@ -1,6 +1,24 @@
-import { assignDefaults } from "@/tools"
-import type { ItemPriceInfo } from "@/types/item/price"
-import type { ApiPriceHistoryInfo } from "@/types/api/universalis"
+import { assignDefaults, deepCopy } from '@/tools'
+import { isGameDataLoaded, isValidItemId } from '@/tools/game'
+import type { ItemPriceInfo } from '@/types/item/price'
+import type { ApiPriceHistoryInfo } from '@/types/api/universalis'
+
+/** 功能配置中属于背包库存模块的字段（供云端同步拆分使用） */
+export const FUNC_CONFIG_INVENTORY_KEYS = [
+  'inventory_use_plugin_data',
+  'inventory_statement_enable_sync',
+  'inventory_workflow_enable_sync',
+  'inventory_workflow_enable_sync_reverse',
+  'inventory_other_items_way',
+  'inventory_sync_reverse_mode',
+  'inventory_data',
+] as const
+
+/** 功能配置中属于本地临时缓存的字段（不参与云端/偏好设置同步） */
+export const FUNC_CONFIG_CACHE_KEYS = [
+  'cache_item_prices',
+  'cache_item_price_histories',
+] as const
 
 export const itemPriceTypes = [
   'averagePrice',
@@ -166,17 +184,48 @@ const defaultFuncConfig: FuncConfigModel = {
  * 这样可以在添加配置项后保持对旧版本缓存的兼容性
  * @returns 修正后的用户配置
  */
+/** 过滤以物品 ID 为键的字典，移除已从前端数据库删除的物品 ID */
+const filterItemIdRecord = <T>(record: unknown, valueFilter?: (val: T) => boolean): Record<number, T> => {
+  const result: Record<number, T> = {}
+  if (!record || typeof record !== 'object') return result
+  for (const [idStr, val] of Object.entries(record as Record<string, T>)) {
+    const id = Number(idStr)
+    if (!isValidItemId(id)) continue
+    if (valueFilter && !valueFilter(val)) continue
+    result[id] = val
+  }
+  return result
+}
+
 export const fixFuncConfig = (config?: FuncConfigModel) => {
   // 处理特定环境下的设置项
-  if (!config) {
-    config = {} as FuncConfigModel
-  }
+  const source = config ? deepCopy(config) : ({} as FuncConfigModel)
 
   // 处理其他的设置项
-  const fixed = assignDefaults(defaultFuncConfig, config || {}) as FuncConfigModel
+  const fixed = assignDefaults(deepCopy(defaultFuncConfig), source) as FuncConfigModel
 
   if (!['total', 'net'].includes(fixed.costandbenefit_benefit_calculation_rule)) {
     fixed.costandbenefit_benefit_calculation_rule = 'total'
+  }
+  if (!['ignore', 'clear'].includes(fixed.inventory_other_items_way)) {
+    fixed.inventory_other_items_way = 'ignore'
+  }
+  if (!['loose', 'strict', 'overwrite'].includes(fixed.inventory_sync_reverse_mode)) {
+    fixed.inventory_sync_reverse_mode = 'loose'
+  }
+
+  // 核心物品数据已加载时，清理背包与价格缓存中已不存在于数据库的物品 ID
+  if (isGameDataLoaded()) {
+    fixed.inventory_data = filterItemIdRecord<number>(
+      fixed.inventory_data,
+      val => typeof val === 'number' && Number.isFinite(val) && val > 0,
+    )
+    fixed.cache_item_prices = filterItemIdRecord<ItemPriceInfo>(fixed.cache_item_prices)
+    fixed.cache_item_price_histories = filterItemIdRecord<ApiPriceHistoryInfo>(fixed.cache_item_price_histories)
+    fixed.cache_custom_item_prices = filterItemIdRecord<number>(
+      fixed.cache_custom_item_prices,
+      val => typeof val === 'number' && Number.isFinite(val) && val >= 0,
+    )
   }
 
   return fixed

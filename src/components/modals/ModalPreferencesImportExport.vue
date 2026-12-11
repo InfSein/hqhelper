@@ -9,7 +9,11 @@ import { useLocale } from '@/composables/useLocale'
 import { CopyToClipboard, deepCopy } from '@/tools'
 import { exportPreferences, importPreferences } from '@/tools/preferences'
 import { fixFuncConfig, type FuncConfigModel } from '@/types/config/func'
-import { fixUserConfig, type UserConfigModel } from '@/types/config/user'
+import {
+  USER_CONFIG_WORKSTATE_KEYS,
+  fixUserConfig,
+  type UserConfigModel,
+} from '@/types/config/user'
 
 const { t } = useLocale()
 const NAIVE_UI_MESSAGE = useMessage()
@@ -61,12 +65,18 @@ const handleImport = () => {
     const { u, f } = importPreferences(importContent.value)
     const oldu = deepCopy(userConfigModel.value)
     const oldf = deepCopy(funcConfigModel.value)
-    // 处理一些导入不会有的缓存，这些仍旧使用旧设置
-    u.hqwb_cache_work_state = oldu.hqwb_cache_work_state
-    u.mmhelper_cache_work_state = oldu.mmhelper_cache_work_state
-    u.gatherclock_cache_work_state = oldu.gatherclock_cache_work_state
+    // 处理导入不包含的工作状态、本地凭据与缓存，这些仍保留本地设置
+    for (const key of USER_CONFIG_WORKSTATE_KEYS) {
+      ;(u as Record<string, any>)[key] = oldu[key]
+    }
+    u.tpd_ws_token = oldu.tpd_ws_token
+    f.inventory_data = oldf.inventory_data
     if (f.universalis_server === oldf.universalis_server) {
       f.cache_item_prices = oldf.cache_item_prices
+      f.cache_item_price_histories = oldf.cache_item_price_histories
+    } else {
+      f.cache_item_prices = {}
+      f.cache_item_price_histories = {}
     }
     userConfigModel.value = fixUserConfig(u)
     funcConfigModel.value = fixFuncConfig(f)

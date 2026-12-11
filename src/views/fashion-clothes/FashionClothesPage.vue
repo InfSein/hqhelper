@@ -11,6 +11,7 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useAppModals } from '@/composables/useAppModals'
 import { XivUnpackedFashionClothes } from '@/assets/data'
 import { useAppCore } from '@/composables/useAppCore'
+import { isValidItemId } from '@/tools/game'
 import { fixWorkState } from '@/types/workstate/fchelper'
 
 const store = useStore()
@@ -48,6 +49,7 @@ if (!disable_workstate_cache) {
 const fixItemSelections = () => {
   Object.values(XivUnpackedFashionClothes).forEach(itemList => {
     itemList.forEach(item => {
+      if (!isValidItemId(item)) return
       workState.value.itemSelected[item] ??= 0
     })
   })

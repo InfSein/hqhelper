@@ -11,6 +11,7 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useAppModals } from '@/composables/useAppModals'
 import { XivUnpackedCollectableSubmissions } from '@/assets/data'
 import { useAppCore } from '@/composables/useAppCore'
+import { isValidItemId } from '@/tools/game'
 import { fixWorkState } from '@/types/workstate/cshelper'
 
 const store = useStore()
@@ -47,7 +48,9 @@ if (!disable_workstate_cache) {
 
 const fixItemSelections = () => {
   Object.keys(XivUnpackedCollectableSubmissions).forEach(item => {
-    workState.value.free.itemSelected[Number(item)] ??= 0
+    const id = Number(item)
+    if (!isValidItemId(id)) return
+    workState.value.free.itemSelected[id] ??= 0
   })
 }
 fixItemSelections()
@@ -55,10 +58,10 @@ fixItemSelections()
 const targetData = computed(() => {
   let targetEachGreater = 0, targetEachLesser = 0
   if (workState.value.target.greater.item) {
-    targetEachGreater = XivUnpackedCollectableSubmissions[workState.value.target.greater.item].rewards[2][1]
+    targetEachGreater = XivUnpackedCollectableSubmissions[workState.value.target.greater.item]?.rewards?.[2]?.[1] ?? 0
   }
   if (workState.value.target.lesser.item) {
-    targetEachLesser = XivUnpackedCollectableSubmissions[workState.value.target.lesser.item].rewards[2][1]
+    targetEachLesser = XivUnpackedCollectableSubmissions[workState.value.target.lesser.item]?.rewards?.[2]?.[1] ?? 0
   }
 
   let requireGreater : number | '???' = 0, requireLesser : number | '???' = 0
