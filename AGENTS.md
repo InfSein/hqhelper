@@ -19,10 +19,10 @@
 | 层面 | 技术 | 版本/说明 |
 |------|------|-----------|
 | **框架** | Vue 3 | Composition API (`<script setup lang="ts">`) |
-| **语言** | TypeScript | ~5.8，strict 模式 |
-| **构建** | Vite 7 | `@vitejs/plugin-vue`，Vite 插件体系 |
-| **路由** | Vue Router 4 | Hash 模式 (`createWebHashHistory`) |
-| **状态管理** | Pinia 3 | Options API 风格定义 Store |
+| **语言** | TypeScript | ~6.0，strict 模式 |
+| **构建** | Vite 8 | `@vitejs/plugin-vue`，Rolldown 打包 + Vite 插件体系 |
+| **路由** | Vue Router 5 | Hash 模式 (`createWebHashHistory`) |
+| **状态管理** | Pinia 4 | Options API 风格定义 Store |
 | **UI 库** | Naive UI | 通过 `unplugin-vue-components` 自动按需引入 |
 | **CSS** | Tailwind CSS 4 + 原生 CSS | Tailwind 用于 utility classes；全局样式用原生 CSS |
 | **国际化** | vue-i18n 11 | Composition API 模式，`legacy: false` |
@@ -30,7 +30,7 @@
 | **本地存储** | localStorage + IndexedDB (idb) | 配置/缓存存 localStorage；大文件存 IDB |
 | **图标** | @vicons/material | Material Design Icons |
 | **图表** | vue-data-ui | 数据可视化 |
-| **Lint** | ESLint 9 + eslint-plugin-vue | Flat config (`eslint.config.ts`) |
+| **Lint** | ESLint 10 + eslint-plugin-vue | Flat config (`eslint.config.ts`) |
 | **其他** | clsx + tailwind-merge (`cn()`)、vue-clipboard3、lz-string、xlsx |
 
 ### 关键 Vite 插件
