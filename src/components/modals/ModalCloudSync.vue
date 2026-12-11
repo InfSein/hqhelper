@@ -349,18 +349,6 @@ const handleUpload = async () => {
   }
 }
 
-/** 判断物品数量表中是否存在正数项在清洗后被移除 */
-const hasRemovedPositiveItems = (rawMap: unknown, cleanedMap: Record<number, number>): boolean => {
-  if (!rawMap || typeof rawMap !== 'object') return false
-  for (const [idStr, val] of Object.entries(rawMap as Record<string, unknown>)) {
-    const id = Number(idStr)
-    if (Number(val) > 0 && !(cleanedMap[id] > 0)) {
-      return true
-    }
-  }
-  return false
-}
-
 const handleDownload = async () => {
   syncing.value = true
 
@@ -418,7 +406,6 @@ const handleDownload = async () => {
     }
 
     let configChanged = false
-    let hasLegacyCompatAdjusted = false
 
     // #region Sync user config
     const oldUserConfig = fixUserConfig(store.userConfig)
@@ -440,7 +427,6 @@ const handleDownload = async () => {
     if (syncTargets.value.includes(HqList.WorkstateBackupMain)) {
       const raw = parsedMap.get(HqList.WorkstateBackupMain)!
       const fixed = fixHqwbWorkState(raw as any)
-      if (raw.patch && raw.patch !== fixed.patch) hasLegacyCompatAdjusted = true
       newUserConfig.hqwb_cache_work_state = fixed
     } else {
       newUserConfig.hqwb_cache_work_state = oldUserConfig.hqwb_cache_work_state
@@ -449,9 +435,6 @@ const handleDownload = async () => {
     if (syncTargets.value.includes(HqList.WorkstateBackupFtHelper)) {
       const raw = parsedMap.get(HqList.WorkstateBackupFtHelper)!
       const fixed = fixMmHelperWorkState(raw as any)
-      if ((raw.patch && raw.patch !== fixed.patch) || hasRemovedPositiveItems(raw.itemSelected, fixed.itemSelected)) {
-        hasLegacyCompatAdjusted = true
-      }
       newUserConfig.mmhelper_cache_work_state = fixed
     } else {
       newUserConfig.mmhelper_cache_work_state = oldUserConfig.mmhelper_cache_work_state
@@ -460,13 +443,6 @@ const handleDownload = async () => {
     if (syncTargets.value.includes(HqList.WorkstateBackupGatherClock)) {
       const raw = parsedMap.get(HqList.WorkstateBackupGatherClock)!
       const fixed = fixGatherClockWorkState(raw as any)
-      if (
-        (raw.patch && raw.patch !== fixed.patch)
-        || (Array.isArray(raw.starItems) && raw.starItems.length > fixed.starItems.length)
-        || (Array.isArray(raw.subscribedItems) && raw.subscribedItems.length > fixed.subscribedItems.length)
-      ) {
-        hasLegacyCompatAdjusted = true
-      }
       newUserConfig.gatherclock_cache_work_state = fixed
     } else {
       newUserConfig.gatherclock_cache_work_state = oldUserConfig.gatherclock_cache_work_state
@@ -475,14 +451,6 @@ const handleDownload = async () => {
     if (syncTargets.value.includes(HqList.WorkstateBackupWorkflow)) {
       const raw = parsedMap.get(HqList.WorkstateBackupWorkflow)!
       const fixed = fixWorkflowWorkState(raw as any)
-      if (
-        Array.isArray(raw.workflows)
-        && raw.workflows.some((wf: any, idx: number) =>
-          hasRemovedPositiveItems(wf?.targetItems, fixed.workflows[idx]?.targetItems ?? {})
-        )
-      ) {
-        hasLegacyCompatAdjusted = true
-      }
       newUserConfig.workflow_cache_work_state = fixed
     } else {
       newUserConfig.workflow_cache_work_state = oldUserConfig.workflow_cache_work_state
@@ -498,9 +466,6 @@ const handleDownload = async () => {
     if (syncTargets.value.includes(HqList.WorkstateBackupFashioncloth)) {
       const raw = parsedMap.get(HqList.WorkstateBackupFashioncloth)!
       const fixed = fixFashionclothWorkState(raw as any)
-      if ((raw.patch && raw.patch !== fixed.patch) || hasRemovedPositiveItems(raw.itemSelected, fixed.itemSelected)) {
-        hasLegacyCompatAdjusted = true
-      }
       newUserConfig.fashioncloth_cache_work_state = fixed
     } else {
       newUserConfig.fashioncloth_cache_work_state = oldUserConfig.fashioncloth_cache_work_state
@@ -509,13 +474,6 @@ const handleDownload = async () => {
     if (syncTargets.value.includes(HqList.WorkstateBackupCsHelper)) {
       const raw = parsedMap.get(HqList.WorkstateBackupCsHelper)!
       const fixed = fixCsHelperWorkState(raw as any)
-      if (
-        (raw.target?.greater?.item && !fixed.target.greater.item)
-        || (raw.target?.lesser?.item && !fixed.target.lesser.item)
-        || hasRemovedPositiveItems(raw.free?.itemSelected, fixed.free.itemSelected)
-      ) {
-        hasLegacyCompatAdjusted = true
-      }
       newUserConfig.cshelper_cache_work_state = fixed
     } else {
       newUserConfig.cshelper_cache_work_state = oldUserConfig.cshelper_cache_work_state
@@ -571,13 +529,7 @@ const handleDownload = async () => {
       newFuncConfig.cache_item_price_histories = oldFuncConfig.cache_item_price_histories
     }
 
-    const rawInventoryForDiff = syncTargets.value.includes(HqList.DataBackupInventory)
-      ? parsedMap.get(HqList.DataBackupInventory)?.inventory_data
-      : undefined
     const fixedNewFuncConfig = fixFuncConfig(newFuncConfig)
-    if (rawInventoryForDiff && hasRemovedPositiveItems(rawInventoryForDiff, fixedNewFuncConfig.inventory_data)) {
-      hasLegacyCompatAdjusted = true
-    }
 
     if (JSON.stringify(oldFuncConfig) !== JSON.stringify(fixedNewFuncConfig)) {
       console.log('funcconfig json diff.\n', JSON.stringify(oldFuncConfig), JSON.stringify(fixedNewFuncConfig))
