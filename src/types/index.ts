@@ -23,6 +23,7 @@ export interface AppVersionJson {
   dlink_hqhelper: string;
   dlink_electron: string;
   dlink_electron_mac: string;
+  dlink_electron_linux?: string;
   dlink_android: string;
   client_info: {
     recomm_proxy: string;
@@ -39,6 +40,7 @@ export interface DownloadVersionJson {
   download_link: {
     electron_win: string
     electron_mac: string
+    electron_linux?: string
     android: string
   }
   /** Recommended proxy prefix for domestic users. */

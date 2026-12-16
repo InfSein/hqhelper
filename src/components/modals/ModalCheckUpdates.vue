@@ -284,17 +284,27 @@ const handleDownloadWebPack = async () => {
   saveUpdateSettings()
   let url = versionContent.value?.dlink_hqhelper
   if (!url) {
+    updateTip.updating_hqhelper = false
     await alertError('Update link not given. Server might be undergoing maintenance...')
   } else if (!latestHqHelperVersion.value) {
+    updateTip.updating_hqhelper = false
     await alertError('latestHqHelperVersion not given, Please retry later.')
   } else if (versionContent.value?.maintenance_webpack) {
+    updateTip.updating_hqhelper = false
     await alertError(t('update.message.server_under_maintenance') + '\n' + t('common.message.please_wait_for_a_while'))
   } else {
     url = url.replace('~PROXY', proxy.value)
     url = url.replace('~VERSION', latestHqHelperVersion.value)
-    const err = await window.electronAPI.downloadUpdatePack(url)
-    if (err) {
-      await alertError(t('update.message.download_update_pack_failed_with_error', err))
+    try {
+      const err = await window.electronAPI.downloadUpdatePack(url)
+      if (err) {
+        updateTip.updating_hqhelper = false
+        await alertError(t('update.message.download_update_pack_failed_with_error', err))
+        updateTip.titleText = ''
+      }
+    } catch (e: any) {
+      updateTip.updating_hqhelper = false
+      await alertError(t('update.message.download_update_pack_failed_with_error', e?.message || String(e)))
       updateTip.titleText = ''
     }
   }
@@ -305,6 +315,8 @@ const getClientDownloadLink = async () => {
     const platform = await window.electronAPI.clientPlatform
     if (platform === 'darwin') {
       url = versionContent.value?.dlink_electron_mac
+    } else if (platform === 'linux') {
+      url = versionContent.value?.dlink_electron_linux
     } else {
       url = versionContent.value?.dlink_electron
     }
@@ -341,11 +353,17 @@ const handleDownloadElectronPack = async () => {
       url = url.replace('~PROXY', proxy.value)
       url = url.replace('~VERSION', latestElectronVersion.value)
       const platform = window.electronAPI.clientPlatform ? await window.electronAPI.clientPlatform : 'win32'
-      const ext = platform === 'darwin' ? '.dmg' : '.exe'
-      const err = await window.electronAPI.downloadAndOpen(url, t('update.file_name.client_updater') + ext)
-      if (err) {
+      const ext = platform === 'darwin' ? '.dmg' : (platform === 'linux' ? '.deb' : '.exe')
+      try {
+        const err = await window.electronAPI.downloadAndOpen(url, t('update.file_name.client_updater') + ext)
+        if (err) {
+          updateTip.updating_electron = false
+          await alertError(t('update.message.download_client_pack_failed_with_error', err))
+          updateTip.titleText = ''
+        }
+      } catch (e: any) {
         updateTip.updating_electron = false
-        await alertError(t('update.message.download_client_pack_failed_with_error', err))
+        await alertError(t('update.message.download_client_pack_failed_with_error', e?.message || String(e)))
         updateTip.titleText = ''
       }
     }
