@@ -4,6 +4,8 @@ import {
   XivPatchVers,
   XivUnpackedGatheringItems,
   XivUnpackedItems,
+  XivUnpackedRecipes,
+  XivUnpackedReduces,
   type HqDataVer,
   type XivPatchVer,
 } from '@/assets/data'
@@ -69,6 +71,49 @@ export const getLatestAvailablePatch = (): XivPatchVer => {
 export const getPatchData = (patch?: string): HqDataVer | null => {
   if (!patch) return null
   return (HqData.patches as Record<string, HqDataVer | null>)[patch] ?? null
+}
+
+/**
+ * 根据版本装备数据与精选映射表，推导该版本所有配方用到的灵砂/精选产物 ID 列表
+ */
+export const getPatchAethersands = (patchData?: HqDataVer | null): number[] => {
+  if (!patchData || !isGameDataLoaded()) return []
+
+  const gearSlots = [
+    patchData.mainHand,
+    patchData.offHand,
+    patchData.headAttire,
+    patchData.bodyAttire,
+    patchData.handsAttire,
+    patchData.legsAttire,
+    patchData.feetAttire,
+    patchData.earrings,
+    patchData.necklace,
+    patchData.wrist,
+    patchData.rings,
+  ]
+  const visited = new Set<number>()
+  const analyzeMaterial = (itemId: number) => {
+    if (!itemId || visited.has(itemId)) return
+    visited.add(itemId)
+    const item = XivUnpackedItems[itemId]
+    if (!item?.rids?.length) return
+    const recipe = XivUnpackedRecipes[item.rids[0]]
+    if (!recipe) return
+    for (let i = 0; i < recipe.materials.length; i += 2) {
+      analyzeMaterial(recipe.materials[i])
+    }
+  }
+  for (const slot of gearSlots) {
+    for (const itemId of Object.values(slot)) {
+      analyzeMaterial(itemId)
+    }
+  }
+
+  return Object.keys(XivUnpackedReduces)
+    .map(Number)
+    .filter(id => visited.has(id))
+    .sort((a, b) => a - b)
 }
 
 /**

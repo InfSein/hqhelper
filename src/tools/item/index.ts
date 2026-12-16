@@ -11,8 +11,7 @@ import {
   XivUnpackedTradeMap,
   XivUnpackedGilShops,
   XivUnpackedCollectableSubmissions,
-  HqData,
-  type XivPatchVer,
+  XivUnpackedReduces,
 } from '@/assets/data'
 import {
   XivMaps,
@@ -29,12 +28,9 @@ import { getItemDesc } from '@/assets/data/loader'
  */
 const getReduceMap = () => {
   const map: Record<number, number[]> = {}
-  for (const patch in HqData.patches) {
-    const reduces = HqData.patches[patch as XivPatchVer]?.reduces
-    Object.entries(reduces ?? {}).forEach(([k, v]) => {
-      map[Number(k)] = v
-    })
-  }
+  Object.entries(XivUnpackedReduces).forEach(([k, v]) => {
+    map[Number(k)] = v
+  })
   return map
 }
 
@@ -44,14 +40,11 @@ const getReduceMap = () => {
  */
 const getReduceMapReverted = () => {
   const map: Record<number, number> = {}
-  for (const patch in HqData.patches) {
-    const reduces = HqData.patches[patch as XivPatchVer]?.reduces
-    Object.entries(reduces ?? {}).forEach(([k, v]) => {
-      v.forEach(v2 => {
-        map[v2] = Number(k)
-      })
+  Object.entries(XivUnpackedReduces).forEach(([k, v]) => {
+    v.forEach(v2 => {
+      map[v2] = Number(k)
     })
-  }
+  })
   return map
 }
 

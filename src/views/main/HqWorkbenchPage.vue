@@ -8,7 +8,7 @@ import { useLocale } from '@/composables/useLocale'
 import { useAppModals } from '@/composables/useAppModals'
 import { XivJobRoleMap, type XivPatchVer } from '@/assets/data'
 import { useAppCore } from '@/composables/useAppCore'
-import { getPatchData } from '@/tools/game'
+import { getPatchAethersands, getPatchData } from '@/tools/game'
 import { fixGearSelections } from '@/types/game/gear'
 import type { AttireAffix, AccessoryAffix, GearSelections } from '@/types/game/gear'
 import { fixWorkState, type WorkState } from '@/types/workstate/hqworkbench'
@@ -91,7 +91,7 @@ const statistics = computed(() => {
   return calGearSelections(workState.value.gears, workState.value.patch)
 })
 const aethersands = computed(() => {
-  return Object.keys(patchData.value?.reduces ?? []).map(Number)
+  return getPatchAethersands(patchData.value)
 })
 const alkahests = computed(() => {
   return patchData.value?.alkahests

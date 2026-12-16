@@ -8,7 +8,6 @@ import {
   XivJobRoleMap,
   HqData,
   type XivPatchVer,
-  type HqDataVer,
 } from '@/assets/data'
 import { getItemInfo, sortItems } from '@/tools/item'
 import type { ItemInfo } from '@/types/item'
@@ -185,7 +184,7 @@ export const getPatchMedicines = (patchVer: string): ItemInfo[] => {
 /**
  * 辅助方法：从算法计算结果中归类素材
  */
-const extractMaterials = (statistics: StatementData | undefined, patchData: HqDataVer | null): CategorizedMaterials => {
+const extractMaterials = (statistics: StatementData | undefined): CategorizedMaterials => {
   const normalPrecrafts: ItemInfo[] = []
   const masterPrecrafts: ItemInfo[] = []
   const aethersands: ItemInfo[] = []
@@ -206,10 +205,9 @@ const extractMaterials = (statistics: StatementData | undefined, patchData: HqDa
     }
   })
 
-  // 从 materialsLvBase 中提取灵砂（通过 isAethersand 或 patchData.reduces 判断）
-  const reducesAethersandIds = Object.keys(patchData?.reduces ?? {}).map(Number)
+  // 从 materialsLvBase 中提取灵砂（通过 isAethersand 或精选来源判断）
   statistics.materialsLvBase.forEach(item => {
-    if (item.isAethersand || reducesAethersandIds.includes(item.id)) {
+    if (item.isAethersand || item.canReduceFrom?.length) {
       aethersands.push(item)
     }
   })
@@ -310,7 +308,7 @@ export function usePatchGuide() {
 
     const statistics = calGearSelections(gears, patchVer as XivPatchVer)
 
-    return extractMaterials(statistics, patchData)
+    return extractMaterials(statistics)
   }
 
   /**
@@ -348,7 +346,7 @@ export function usePatchGuide() {
 
     const statistics = calGearSelections(gears, patchVer as XivPatchVer)
 
-    return extractMaterials(statistics, patchData)
+    return extractMaterials(statistics)
   }
 
   /**
@@ -386,7 +384,7 @@ export function usePatchGuide() {
 
     const statistics = calGearSelections(gears, patchVer as XivPatchVer)
 
-    return extractMaterials(statistics, patchData)
+    return extractMaterials(statistics)
   }
 
   /**

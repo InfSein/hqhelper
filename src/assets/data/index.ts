@@ -107,7 +107,6 @@ export interface HqDataVer {
   necklace: Record<AccessoryAffix, number>
   wrist: Record<AccessoryAffix, number>
   rings: Record<AccessoryAffix, number>
-  reduces: Record<number, number[]>
   alkahests: number[]
 }
 export const HqData = JsonHqData as {
@@ -191,6 +190,14 @@ export interface XivUnpackedRecipe {
   crystals: number[]
 }
 export const XivUnpackedRecipes: ValidateJsonSchema<Record<number, XivUnpackedRecipe>, typeof JsonXivUnpackedRecipes> = {}
+
+import JsonXivUnpackedReduces from './unpacks/reduces.json'
+/**
+ * 解包的精选映射表
+ * * `key`: 精选产物 itemID
+ * * `value`: 可精选出该产物的来源 itemID 数组
+ */
+export const XivUnpackedReduces = JsonXivUnpackedReduces as Record<number, number[]>
 
 import JsonXivUnpackedTerritories from './unpacks/territory.json'
 export const XivUnpackedTerritories = JsonXivUnpackedTerritories as Record<number, number[]>
