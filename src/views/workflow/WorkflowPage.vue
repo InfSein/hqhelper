@@ -5,7 +5,9 @@ import {
   AllInclusiveSharp,
   ChevronLeftOutlined,
   ChevronRightOutlined,
+  DeleteFilled,
   DeleteSweepRound,
+  EditNoteOutlined,
   OpenInNewOutlined,
   QueryStatsFilled,
   SettingsSharp,
@@ -13,6 +15,7 @@ import {
   UnfoldLessSharp,
   UnfoldMoreSharp,
 } from '@vicons/material'
+import type { DropdownOption, InputInst } from 'naive-ui'
 import TooltipButton from '@/components/ui/TooltipButton.vue'
 import ItemSelector from '@/components/item/ItemSelector.vue'
 import ItemSelectTable from '@/components/item/ItemSelectTable.vue'
@@ -29,18 +32,22 @@ import ModalWorkflowsManage from '@/views/workflow/components/ModalWorkflowsMana
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'
+import { useDialog } from '@/composables/useDialog'
+import useUiTools from '@/composables/useUiTools'
 import { useWorkflowState } from '@/composables/useWorkflowState'
 import { useCostAndBenefit } from '@/composables/useCostAndBenefit'
 import { useWorkflowStatistics } from '@/composables/useWorkflowStatistics'
 import { onInventoryChange, offInventoryChange } from '@/composables/useInventoryPlugin'
 import { type SettingGroupKey } from '@/types'
-import { getDefaultWorkflow, _VAR_MAX_WORKFLOW } from '@/types/workstate/workflow'
+import { getDefaultWorkflow, _VAR_MAX_WORKFLOW, type Workflow } from '@/types/workstate/workflow'
 import type { ItemInfo } from '@/types/item'
 import { addToCurrentWorkflowKey, reverseRecipeLookupKey, focusRecipeKey } from '@/constants/vue-injects'
 
 const store = useStore()
 const { t } = useLocale()
 const { isMobile } = useResponsive()
+const { confirmWarning } = useDialog()
+const { renderIcon, optionsRenderer } = useUiTools()
 const NAIVE_UI_MESSAGE = useMessage()
 
 // #region workflow state & statistics
@@ -133,6 +140,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateHeights)
   window.removeEventListener('keydown', handleKeydown)
   offInventoryChange(handleWorkflowInventoryChange)
+  clearWorkflowTouchTimer()
 })
 const pageHeightVals = computed(() => {
   const pageHeight = windowHeight.value - 272
@@ -160,12 +168,17 @@ const pageHeightVals = computed(() => {
 // #endregion
 
 // #region header
+const getWorkflowDisplayName = (flow: Workflow, flowIndex: number) => {
+  return flow.name || t('workflow.text.workflow_with_index', flowIndex + 1)
+}
+
 const handleAddWorkflow = () => {
   if (workState.value.workflows.length >= _VAR_MAX_WORKFLOW) {
     NAIVE_UI_MESSAGE.warning(t('workflow.message.max_len', _VAR_MAX_WORKFLOW))
     return
   }
   workState.value.workflows.push(getDefaultWorkflow())
+  nextTick(updateHeights)
 }
 const showWorkflowsManageModal = ref(false)
 const handleManageWorkflows = () => {
@@ -174,6 +187,171 @@ const handleManageWorkflows = () => {
 const handleFixWorkStateAfterWorkflowsManaged = () => {
   if (workState.value.currentWorkflow >= workState.value.workflows.length) {
     workState.value.currentWorkflow = workState.value.workflows.length - 1
+  }
+  nextTick(updateHeights)
+}
+
+// 工作流按钮右键菜单与长按交互
+const showWorkflowMenu = ref(false)
+const workflowMenuX = ref(0)
+const workflowMenuY = ref(0)
+const workflowMenuTargetIndex = ref(-1)
+
+let workflowTouchTimer: ReturnType<typeof setTimeout> | undefined
+let workflowLongPressTriggered = false
+const clearWorkflowTouchTimer = () => {
+  if (workflowTouchTimer !== undefined) {
+    clearTimeout(workflowTouchTimer)
+    workflowTouchTimer = undefined
+  }
+}
+
+const handleSwitchWorkflow = (flowIndex: number) => {
+  // 移动端长按已弹出菜单时，忽略松手后触发的点击切换
+  if (workflowLongPressTriggered) {
+    workflowLongPressTriggered = false
+    return
+  }
+  workState.value.currentWorkflow = flowIndex
+}
+
+const openWorkflowContextMenu = (x: number, y: number, flowIndex: number) => {
+  showWorkflowMenu.value = false
+  nextTick(() => {
+    workflowMenuTargetIndex.value = flowIndex
+    workflowMenuX.value = x
+    workflowMenuY.value = y
+    showWorkflowMenu.value = true
+  })
+}
+
+const handleWorkflowContextMenu = (e: MouseEvent, flowIndex: number) => {
+  e.preventDefault()
+  let x = e.clientX
+  let y = e.clientY
+  // 通过键盘触发菜单时坐标为 (0, 0)，改为定位到按钮下方
+  if (x === 0 && y === 0 && e.currentTarget instanceof HTMLElement) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    x = rect.left + rect.width / 2
+    y = rect.bottom
+  }
+  openWorkflowContextMenu(x, y, flowIndex)
+}
+
+const handleWorkflowTouchStart = (e: TouchEvent, flowIndex: number) => {
+  clearWorkflowTouchTimer()
+  workflowLongPressTriggered = false
+  workflowTouchTimer = setTimeout(() => {
+    const touch = e.touches?.[0]
+    if (!touch) return
+    workflowLongPressTriggered = true
+    openWorkflowContextMenu(touch.clientX, touch.clientY, flowIndex)
+  }, 500)
+}
+const handleWorkflowTouchMove = () => {
+  clearWorkflowTouchTimer()
+}
+const handleWorkflowTouchEnd = () => {
+  clearWorkflowTouchTimer()
+}
+
+const workflowMenuOptions = computed<DropdownOption[]>(() => {
+  const canDelete = workState.value.workflows.length > 1
+  return [
+    {
+      key: 'rename',
+      label: t('common.rename'),
+      icon: renderIcon(EditNoteOutlined),
+    },
+    {
+      key: 'delete',
+      label: t('common.delete'),
+      disabled: !canDelete,
+      description: canDelete ? undefined : t('workflow.text.min_len'),
+      props: canDelete ? { style: 'color: var(--app-color-error);' } : undefined,
+      icon: renderIcon(DeleteFilled, canDelete ? { color: 'var(--app-color-error)' } : undefined),
+    },
+  ]
+})
+
+const handleWorkflowMenuClickOutside = () => {
+  showWorkflowMenu.value = false
+}
+
+// 重命名单个工作流弹窗
+const showRenameWorkflowModal = ref(false)
+const renameWorkflowIndex = ref(-1)
+const renameWorkflowInput = ref('')
+const renameInputRef = ref<InputInst | null>(null)
+
+const handleOpenRenameWorkflowModal = (flowIndex: number) => {
+  const targetFlow = workState.value.workflows[flowIndex]
+  if (!targetFlow) return
+  renameWorkflowIndex.value = flowIndex
+  renameWorkflowInput.value = targetFlow.name ?? ''
+  showRenameWorkflowModal.value = true
+  nextTick(() => {
+    renameInputRef.value?.focus()
+    renameInputRef.value?.select()
+  })
+}
+
+const handleConfirmRenameWorkflow = () => {
+  const targetFlow = workState.value.workflows[renameWorkflowIndex.value]
+  if (!targetFlow) {
+    showRenameWorkflowModal.value = false
+    return
+  }
+  targetFlow.name = renameWorkflowInput.value.trim()
+  showRenameWorkflowModal.value = false
+  NAIVE_UI_MESSAGE.success(t('common.save_succeed'))
+  nextTick(updateHeights)
+}
+
+const handleRenameInputKeydownEnter = (e: KeyboardEvent) => {
+  if (e.isComposing) return
+  handleConfirmRenameWorkflow()
+}
+
+const handleDeleteWorkflow = async (flowIndex: number) => {
+  if (workState.value.workflows.length <= 1) {
+    NAIVE_UI_MESSAGE.warning(t('workflow.text.min_len'))
+    return
+  }
+  const targetFlow = workState.value.workflows[flowIndex]
+  if (!targetFlow) return
+
+  const workflowName = getWorkflowDisplayName(targetFlow, flowIndex)
+  const confirmed = await confirmWarning(
+    t('common.message.confirm_delete_with_name', { name: workflowName })
+    + '\n' + t('common.message.operation_irreversible')
+  )
+  if (!confirmed) return
+
+  // 确认弹窗异步返回后再次校验，避免期间状态变化导致越界或删空
+  if (
+    workState.value.workflows.length <= 1
+    || flowIndex < 0
+    || flowIndex >= workState.value.workflows.length
+  ) {
+    return
+  }
+  workState.value.workflows.splice(flowIndex, 1)
+  if (workState.value.currentWorkflow >= flowIndex) {
+    workState.value.currentWorkflow = Math.max(0, workState.value.currentWorkflow - 1)
+  }
+  NAIVE_UI_MESSAGE.success(t('common.message.deleted'))
+  nextTick(updateHeights)
+}
+
+const handleWorkflowMenuSelect = (key: string | number) => {
+  showWorkflowMenu.value = false
+  const targetIndex = workflowMenuTargetIndex.value
+  if (targetIndex < 0 || targetIndex >= workState.value.workflows.length) return
+  if (key === 'rename') {
+    handleOpenRenameWorkflowModal(targetIndex)
+  } else if (key === 'delete') {
+    void handleDeleteWorkflow(targetIndex)
   }
 }
 // #endregion
@@ -407,9 +585,14 @@ const setInventoryByStatementPrepared = () => {
               :key="flowIndex"
               size="tiny"
               :type="flowIndex === workState.currentWorkflow ? 'primary' : 'default'"
-              @click="workState.currentWorkflow = flowIndex"
+              @click="handleSwitchWorkflow(flowIndex)"
+              @contextmenu="handleWorkflowContextMenu($event, flowIndex)"
+              @touchstart.passive="handleWorkflowTouchStart($event, flowIndex)"
+              @touchmove.passive="handleWorkflowTouchMove"
+              @touchend.passive="handleWorkflowTouchEnd"
+              @touchcancel.passive="handleWorkflowTouchEnd"
             >
-              {{ flow.name || t('workflow.text.workflow_with_index', flowIndex + 1) }}
+              {{ getWorkflowDisplayName(flow, flowIndex) }}
             </n-button>
             <TooltipButton
               size="tiny"
@@ -629,6 +812,51 @@ const setInventoryByStatementPrepared = () => {
         </FoldableCard>
       </div>
     </div>
+
+    <n-dropdown
+      size="small"
+      placement="bottom-start"
+      trigger="manual"
+      :x="workflowMenuX"
+      :y="workflowMenuY"
+      :options="workflowMenuOptions"
+      :render-option="optionsRenderer"
+      :show="showWorkflowMenu"
+      :on-clickoutside="handleWorkflowMenuClickOutside"
+      @select="handleWorkflowMenuSelect"
+    />
+
+    <MyModal
+      v-model:show="showRenameWorkflowModal"
+      :icon="EditNoteOutlined"
+      :title="t('common.rename')"
+      max-width="460px"
+    >
+      <div class="flex flex-col gap-2">
+        <p>{{ t('workflow.text.rename_to') }}</p>
+        <n-input
+          ref="renameInputRef"
+          v-model:value="renameWorkflowInput"
+          type="text"
+          clearable
+          :placeholder="t('workflow.text.workflow_with_index', renameWorkflowIndex + 1)"
+          @keydown.enter="handleRenameInputKeydownEnter"
+        />
+        <p class="text-sub text-app-xs">
+          {{ t('workflow.text.workflow_name_default_info', _VAR_MAX_WORKFLOW) }}
+        </p>
+      </div>
+      <template #action>
+        <div class="app-modal-footer">
+          <n-button @click="showRenameWorkflowModal = false">
+            {{ t('common.cancel') }}
+          </n-button>
+          <n-button type="primary" @click="handleConfirmRenameWorkflow">
+            {{ t('common.confirm') }}
+          </n-button>
+        </div>
+      </template>
+    </MyModal>
 
     <ModalWorkflowsManage
       v-model:show="showWorkflowsManageModal"
