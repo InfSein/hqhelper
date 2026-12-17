@@ -177,7 +177,7 @@ const defaultUserConfig: UserConfigModel = {
   // patch-guide
   patchguide_gear_table_mode: 'tile',
   // workflow
-  workflow_switch_shortcut: 'disabled',
+  workflow_switch_shortcut: 'arrow',
   notebook_item_sortby: 'recipeOrder',
   notebook_action_buttons: ['add_to_workflow'],
 
