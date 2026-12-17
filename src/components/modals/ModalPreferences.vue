@@ -26,6 +26,7 @@ import { useDialog } from '@/composables/useDialog'
 import useUiTools from '@/composables/useUiTools'
 import { useResponsive } from '@/composables/useResponsive'
 import { useInventoryPlugin } from '@/composables/useInventoryPlugin'
+import { useAppModals } from '@/composables/useAppModals'
 import { deepCopy } from '@/tools'
 import { buildAppFontFamily } from '@/tools/preferences'
 import type { PreferenceGroup, SettingGroupKey } from '@/types/index'
@@ -47,6 +48,7 @@ const { confirm } = useDialog()
 const { renderIcon } = useUiTools()
 const { isMobile } = useResponsive()
 const NAIVE_UI_MESSAGE = useMessage()
+const { setPreferencesModalOpenState } = useAppModals()
 const {
   connectionStatus: inventoryConnectionStatus,
   testConnection: testInventoryConnection
@@ -83,6 +85,15 @@ const handleRerunOnboarding = async () => {
     store.userConfig.onboarding_completed = false
     store.updateUserConfig()
     location.reload()
+  }
+}
+
+const handleResetWorkflowTour = async () => {
+  if (await confirm(t('preference.reset_workflow_tour.confirm_dialog'))) {
+    store.userConfig.workflow_tour_completed = false
+    formUserConfigData.value.workflow_tour_completed = false
+    store.updateUserConfig()
+    NAIVE_UI_MESSAGE.success(t('preference.reset_workflow_tour.message.success'))
   }
 }
 
@@ -167,14 +178,28 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
             {
               key: 'rerun_onboarding',
               label: t('preference.rerun_onboarding.title'),
+              hide: !formUserConfigData.value.enable_dev_mode,
               descriptions: [
                 t('preference.rerun_onboarding.desc.desc_1'),
               ],
               type: 'button',
               buttonProps: {
                 text: t('preference.rerun_onboarding.btn'),
-                onClick: handleRerunOnboarding
-              }
+                onClick: handleRerunOnboarding,
+              },
+            },
+            {
+              key: 'reset_workflow_tour',
+              label: t('preference.reset_workflow_tour.title'),
+              hide: !formUserConfigData.value.enable_dev_mode,
+              descriptions: [
+                t('preference.reset_workflow_tour.desc.desc_1'),
+              ],
+              type: 'button',
+              buttonProps: {
+                text: t('preference.reset_workflow_tour.btn'),
+                onClick: handleResetWorkflowTour,
+              },
             },
             {
               key: 'reset_main_window_bounds',
@@ -443,9 +468,8 @@ const preferenceGroups = computed(() : PreferenceGroup[] => {
             {
               key: 'enable_dev_mode',
               label: t('preference.enable_dev_mode'),
-              hide: !window.electronAPI?.openDevTools,
               type: 'switch',
-              require_reload: true
+              require_reload: true,
             },
             {
               key: 'receive_third_party_data',
@@ -1110,6 +1134,23 @@ const currentGroupName = computed(() => {
 const currentMenuVal = ref<string>('general')
 const formUserConfigData = ref<UserConfigModel>(deepCopy(fixUserConfig(store.userConfig)))
 const formFuncConfigData = ref<FuncConfigModel>(deepCopy(fixFuncConfig(store.funcConfig)))
+
+let isModalOpenTracked = false
+watch(showModal, (val) => {
+  if (val && !isModalOpenTracked) {
+    isModalOpenTracked = true
+    setPreferencesModalOpenState(true)
+  } else if (!val && isModalOpenTracked) {
+    isModalOpenTracked = false
+    setPreferencesModalOpenState(false)
+  }
+}, { immediate: true })
+onBeforeUnmount(() => {
+  if (isModalOpenTracked) {
+    isModalOpenTracked = false
+    setPreferencesModalOpenState(false)
+  }
+})
 
 const onLoad = () => {
   if (props.settingGroup) {

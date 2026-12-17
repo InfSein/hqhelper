@@ -85,6 +85,7 @@ const itemAmount = computed(() => {
 
 const {
   showDropdown,
+  hasOpenedDropdown,
   dropdownX,
   dropdownY,
   dropdownOptions,
@@ -152,7 +153,7 @@ const handleItemIconClick = async () => {
     <div v-if="!itemInfo?.valid" class="item-text-container">未知物品({{itemInfo?.id}})</div>
     <template v-else>
       <XivFARImage
-        v-show="!hideIcon"
+        v-if="!hideIcon"
         class="select-none"
         :size="imgSize ?? 14"
         :src="itemInfo"
@@ -184,6 +185,7 @@ const handleItemIconClick = async () => {
         >
           <InfoOutlined />
           <n-dropdown
+            v-if="hasOpenedDropdown"
             size="small"
             placement="bottom-start"
             trigger="manual"

@@ -300,6 +300,23 @@ font-family: FFXIV, 'Google Sans', -apple-system, Helvetica Neue, Segoe UI,
 <HelpButton icon="info" :size="18" :descriptions="['说明文字']" />
 ```
 
+### 5.7 分步高亮引导 (SpotlightTour)
+
+用于页面初次访问的功能分步引导，采用「全屏遮罩 + 目标区域圆角挖空高亮 + Popconfirm 风格气泡卡片」模式：
+
+```vue
+<SpotlightTour
+  v-model:show="showTour"
+  :steps="tourSteps"
+  @complete="handleFinish"
+  @skip="handleFinish"
+/>
+```
+
+- 遮罩层通过 SVG `<mask>` 挖空高亮目标区域，并搭配 `var(--app-color-primary)` 轮廓环（需引导用户直接点击目标时叠加柔和脉冲环，尊重 `prefers-reduced-motion`）
+- 气泡卡片优先使用原生 `popover="manual"` 提升至 Top Layer（不支持时平滑回退为固定定位高 `z-index` 浮层），使用 `bg-bg-popover`、`border-border`、`text-text` 等语义变量，自动适配亮/暗主题与用户字号偏好
+- 气泡方位支持首选方向与视口边缘自动翻转防溢出，窄屏/移动端可按步骤自动跳过隐藏控件并将目标滚入视口
+
 ---
 
 ## 6. 毛玻璃效果 (Glasscard)
@@ -335,12 +352,33 @@ font-family: FFXIV, 'Google Sans', -apple-system, Helvetica Neue, Segoe UI,
 
 ## 7. 动画与过渡
 
-### 7.1 全局过渡
+### 7.1 统一动效变量（`src/assets/styles/base.css`）
+
+全项目共用一套动效曲线与时长分层，定义在 `:root` 中，同类状态变化应复用以下变量，避免各自发明曲线与时长：
+
+| CSS 变量 | 值 | 用途 |
+|----------|-----|------|
+| `--app-ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | 标准减速曲线（常规入场、控件显隐、微交互） |
+| `--app-ease-emphasized` | `cubic-bezier(0.32, 0.72, 0, 1)` | 高阻尼无回弹滑移曲线（大型面板与视图切换，如配方计算器 AB/BC 视图切换） |
+| `--app-ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | 利落退场曲线（退场应快于入场） |
+| `--app-duration-fast` | `140ms` | 按压反馈、微交互、快速退场、减少动态效果时的淡入淡出 |
+| `--app-duration-normal` | `220ms` | 常规状态切换、浮动控件显隐、步骤切换 |
+| `--app-duration-view` | `320ms` | 大尺寸视图/面板切换（单次常规切换） |
+| `--app-duration-view-rapid` | `210ms` | 连续高频切换视图时的加速时长 |
+
+### 7.2 动效设计约束
+
+- **解释空间与因果**：动效用于说明元素从哪里来、去向哪里（如配方计算器中以“已选物品”为中枢在制作笔记与统计分析间滑移），不做无意义的装饰性动画。
+- **性能优先**：动画属性仅限合成器属性（`transform` / `opacity`），避免动画触发布局重排（`width` / `height` / `left` / `margin`）；`will-change` 仅在动画或拖拽进行时启用。
+- **跟手与可打断**：窗口缩放、卡片折叠时直接响应无滞后；动画中途再次触发反向或同类操作须从当前实时位置自然衔接。
+- **减少动态效果**：所有空间位移动效必须尊重 `@media (prefers-reduced-motion: reduce)`（或 `matchMedia`），取消大幅位移并保留轻柔的透明度变化以维持状态反馈。
+
+### 7.3 全局过渡
 
 - 主题切换过渡：`color 0.5s, background-color 0.5s`
 - 链接悬浮过渡：`0.4s`
 
-### 7.2 操作按钮动画
+### 7.4 操作按钮动画
 
 `.square-action` 按钮的悬浮展开效果：
 ```css
@@ -360,7 +398,7 @@ font-family: FFXIV, 'Google Sans', -apple-system, Helvetica Neue, Segoe UI,
 }
 ```
 
-### 7.3 加载页动画
+### 7.5 加载页动画
 
 `index.html` 中的加载页使用多阶段动画序列：
 - Logo 淡入升起 (0.1s delay)

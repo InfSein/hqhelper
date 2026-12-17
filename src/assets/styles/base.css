@@ -5,6 +5,19 @@
   --app-font-size-sm: calc(var(--app-font-size) - 1px);
   --app-font-size-lg: calc(var(--app-font-size) + 1px);
   --app-font-size-xl: calc(var(--app-font-size) + 2px);
+
+  /* 全项目统一动效语言：曲线与节奏分层 */
+  /* 标准减速曲线：快出慢落，响应即刻且落位细腻 */
+  --app-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 视图滑移曲线：高阻尼无回弹，适合大型面板与视图切换 */
+  --app-ease-emphasized: cubic-bezier(0.32, 0.72, 0, 1);
+  /* 退场曲线：利落收尾，退场快于入场 */
+  --app-ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  --app-duration-fast: 140ms;
+  --app-duration-normal: 220ms;
+  --app-duration-view: 320ms;
+  --app-duration-view-rapid: 210ms;
 }
 
 *,

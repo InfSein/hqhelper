@@ -66,7 +66,7 @@ watch(workState, async () => {
     try {
       await Promise.resolve()
       store.userConfig.macromanage_cache_work_state = workState.value
-      store.setUserConfig(store.userConfig)
+      store.updateUserConfig()
     } catch (error) {
       console.error('Error handling workState change:', error)
     }

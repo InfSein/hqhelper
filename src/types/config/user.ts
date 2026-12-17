@@ -122,6 +122,7 @@ export interface UserConfigModel {
   cache_lasttime_version: string
   cache_ui_fold: Record<string, boolean>
   onboarding_completed: boolean
+  workflow_tour_completed: boolean
   hqwb_cache_work_state: HqwbWorkState
   mmhelper_cache_work_state: MmHelperWorkState
   gatherclock_cache_work_state: GatherClockWorkState
@@ -186,6 +187,7 @@ const defaultUserConfig: UserConfigModel = {
   cache_lasttime_version: 'none',
   cache_ui_fold: {},
   onboarding_completed: false,
+  workflow_tour_completed: false,
   hqwb_cache_work_state: fixHqwbWorkState(),
   mmhelper_cache_work_state: fixMmHelperWorkState(),
   gatherclock_cache_work_state: fixGatherClockWorkState(),

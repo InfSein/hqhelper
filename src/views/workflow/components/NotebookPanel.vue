@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, h, nextTick } from 'vue'
+import { computed, ref, watch, h, nextTick, markRaw, onBeforeUnmount } from 'vue'
 import {
   CloseRound,
   DeleteFilled,
@@ -214,10 +214,24 @@ const getCollectableLevelRange = (clv: number) => {
   }
 }
 
-const notebookGroups = computed(() => {
+/** 制作笔记排序规则（抽离为独立基础类型 computed，避免 userConfig 其他字段变动误触发配方分组重算） */
+const notebookSortBy = computed(() => store.userConfig.notebook_item_sortby || 'recipeOrder')
+
+/** 构建全量制作笔记原始分组（仅在物品/界面语言变更时重建，与排序规则解耦） */
+const rawNotebookGroups = computed(() => {
   const groups: Record<number, NotebookGroup> = {}
+  const srbItemCache = new Map<number, ItemInfo>()
+  const getCachedSrbItem = (srbId: number) => {
+    let cached = srbItemCache.get(srbId)
+    if (!cached) {
+      cached = markRaw(getItemInfo(srbId))
+      srbItemCache.set(srbId, cached)
+    }
+    return cached
+  }
+
   Object.values(XivUnpackedRecipes).forEach(recipe => {
-    const item = getItemInfo(recipe.target)
+    const item = markRaw(getItemInfo(recipe.target))
     if (!recipe.job && recipe.job !== 0) return
     const job = recipe.job + 8
 
@@ -238,7 +252,7 @@ const notebookGroups = computed(() => {
       const srbInfo = XivSrbMap[recipe.srb]
       const menu = group.menus.master
       const srb = recipe.srb
-      const srbItem = getItemInfo(srb)
+      const srbItem = getCachedSrbItem(srb)
       if (srbInfo) {
         const id = srbInfo.id
         menu[`i_${id}`] ??= { id, name: srbInfo[`name_${itemLanguage.value}`], contentGroups: {} }
@@ -389,30 +403,51 @@ const notebookGroups = computed(() => {
       group.menus.common[`i_${id}`].contentGroups[0].items.push(item)
     }
   })
+
   Object.values(groups).forEach(group => {
-    // * 对菜单项进行排序
     group.menus.common = sortRecord(group.menus.common, true)
     group.menus.special = sortRecord(group.menus.special)
     group.menus.master = sortRecord(group.menus.master, true)
-    // * 对菜单中的物品进行排序
-    const sortBy = store.userConfig.notebook_item_sortby || 'recipeOrder'
-    Object.values(group.menus.common).forEach(menu => {
-      Object.values(menu.contentGroups).forEach(contentGroup => {
-        sortItems(contentGroup.items, sortBy)
-      })
-    })
-    Object.values(group.menus.special).forEach(menu => {
-      Object.values(menu.contentGroups).forEach(contentGroup => {
-        sortItems(contentGroup.items, sortBy)
-      })
-    })
-    Object.values(group.menus.master).forEach(menu => {
-      Object.values(menu.contentGroups).forEach(contentGroup => {
-        sortItems(contentGroup.items, sortBy)
-      })
-    })
   })
   return groups
+})
+
+/** 按当前排序规则生成已排序的制作笔记分组（切换排序规则时无需重新构建 1w+ 物品信息） */
+const sortMenuRecordItems = (
+  menus: Record<`i_${number}`, NotebookMenu>,
+  sortBy: "recipeOrder" | "recipeOrderSearch" | "itemId"
+) => {
+  const sortedMenus: Record<`i_${number}`, NotebookMenu> = {}
+  for (const [key, menu] of Object.entries(menus)) {
+    const sortedContentGroups: NotebookMenu['contentGroups'] = {}
+    for (const [cgKey, cg] of Object.entries(menu.contentGroups)) {
+      sortedContentGroups[Number(cgKey)] = {
+        ...cg,
+        items: sortItems([...cg.items], sortBy),
+      }
+    }
+    sortedMenus[key as `i_${number}`] = {
+      ...menu,
+      contentGroups: sortedContentGroups,
+    }
+  }
+  return sortedMenus
+}
+
+const notebookGroups = computed(() => {
+  const sortBy = notebookSortBy.value
+  const sortedGroups: Record<number, NotebookGroup> = {}
+  for (const [jobKey, group] of Object.entries(rawNotebookGroups.value)) {
+    sortedGroups[Number(jobKey)] = {
+      job: group.job,
+      menus: {
+        common: sortMenuRecordItems(group.menus.common, sortBy),
+        special: sortMenuRecordItems(group.menus.special, sortBy),
+        master: sortMenuRecordItems(group.menus.master, sortBy),
+      },
+    }
+  }
+  return sortedGroups
 })
 
 const currGroup = computed(() => notebookGroups.value[props.selectedJob])
@@ -491,6 +526,13 @@ const currSelectedItem = computed(() => {
   return itemInfo
 })
 
+const getFirstMenuKey = (job: number, menuType: 'common' | 'special' | 'master'): `i_${number}` | undefined => {
+  const menus = notebookGroups.value[job]?.menus?.[menuType]
+  if (!menus) return undefined
+  const keys = Object.keys(menus) as `i_${number}`[]
+  return keys[0]
+}
+
 const skipMenuSwitchEffect = ref(false)
 const onNotebookMenuSwitched = () => {
   if (skipMenuSwitchEffect.value) {
@@ -500,7 +542,9 @@ const onNotebookMenuSwitched = () => {
   const keys = Object.keys(currMenus.value) as `i_${number}`[]
   if (!keys.length) return
   const firstKey = keys[0]
-  emit('update:selectedContentGroup', firstKey)
+  if (firstKey !== props.selectedContentGroup) {
+    emit('update:selectedContentGroup', firstKey)
+  }
 }
 watch(() => props.selectedMenu, onNotebookMenuSwitched)
 // 兜底校验：当旧缓存中的分类组键在当前菜单中已不存在时，自动切至首个可用分组
@@ -1344,13 +1388,13 @@ const starredItems = computed<ItemInfo[]>(() => {
       items.push(itemInfo)
     }
   }
-  const sortBy = store.userConfig.notebook_item_sortby || 'recipeOrder'
-  sortItems(items, sortBy)
+  sortItems(items, notebookSortBy.value)
   return items
 })
 
+const starredRecipeIdSet = computed(() => new Set(store.userConfig.notebook_starred_recipes || []))
 const isRecipeStarred = (id: number) => {
-  return store.userConfig.notebook_starred_recipes.includes(id)
+  return starredRecipeIdSet.value.has(id)
 }
 
 const toggleStarRecipe = (id: number) => {
@@ -1402,8 +1446,7 @@ const userCustomQueues = computed<CustomListEntry[]>(() => {
         itemsMap[id] = amount
       }
     }
-    const sortBy = store.userConfig.notebook_item_sortby || 'recipeOrder'
-    sortItems(items, sortBy)
+    sortItems(items, notebookSortBy.value)
     return {
       index,
       name,
@@ -1489,15 +1532,32 @@ const handleJobSelect = (job: number) => {
   isCustomListMode.value = false
   isStarredMode.value = false
   isUserCustomQueueMode.value = false
+  const targetMenus = notebookGroups.value[job]?.menus?.[props.selectedMenu]
   emit('update:selectedJob', job)
+  if (targetMenus && !targetMenus[props.selectedContentGroup]) {
+    const firstKey = Object.keys(targetMenus)[0] as `i_${number}` | undefined
+    if (firstKey) {
+      emit('update:selectedContentGroup', firstKey)
+    }
+  }
   scrollToTop()
 }
 
 const handleMenuTabUpdate = (val: 'common' | 'special' | 'master') => {
   if (isCustomListMode.value || isStarredMode.value || isUserCustomQueueMode.value) return
+  const wasSearchMode = isSearchMode.value
   isSearchMode.value = false
   searchKeyword.value = ''
-  emit('update:selectedMenu', val)
+  if (!wasSearchMode && val === props.selectedMenu) return
+  // 同一事件周期内同步派发菜单与首个分组，避免先空列表卸载再重新挂载的二次渲染闪烁
+  const firstKey = getFirstMenuKey(props.selectedJob, val)
+  if (val !== props.selectedMenu) {
+    skipMenuSwitchEffect.value = true
+    emit('update:selectedMenu', val)
+  }
+  if (firstKey && firstKey !== props.selectedContentGroup) {
+    emit('update:selectedContentGroup', firstKey)
+  }
   scrollToTop()
 }
 
@@ -1640,6 +1700,95 @@ const filteredNotebookGroups = computed<DisplayedNotebookGroup[]>(() => {
     .filter(group => group.items.length > 0)
 })
 
+// 配方列表分批渐进渲染：首帧立即挂载首屏条目，剩余条目按帧补齐，避免长列表切换阻塞主线程
+const INITIAL_RENDER_COUNT = 30
+const RENDER_CHUNK_SIZE = 40
+const renderedItemLimit = ref(INITIAL_RENDER_COUNT)
+let renderChunkRafId: number | null = null
+let skipNextProgressiveReset = false
+
+const cancelPendingRenderChunk = () => {
+  if (renderChunkRafId !== null) {
+    cancelAnimationFrame(renderChunkRafId)
+    renderChunkRafId = null
+  }
+}
+
+const getTotalItemsCount = (groups: DisplayedNotebookGroup[]) => {
+  let total = 0
+  for (const g of groups) {
+    total += g.items.length
+  }
+  return total
+}
+
+const scheduleProgressiveRender = (total: number) => {
+  cancelPendingRenderChunk()
+  if (total <= INITIAL_RENDER_COUNT) {
+    renderedItemLimit.value = total
+    return
+  }
+  renderedItemLimit.value = INITIAL_RENDER_COUNT
+  const step = () => {
+    renderChunkRafId = null
+    const nextLimit = renderedItemLimit.value + RENDER_CHUNK_SIZE
+    if (nextLimit >= total) {
+      renderedItemLimit.value = total
+      return
+    }
+    renderedItemLimit.value = nextLimit
+    renderChunkRafId = requestAnimationFrame(step)
+  }
+  renderChunkRafId = requestAnimationFrame(step)
+}
+
+watch(
+  filteredNotebookGroups,
+  (groups) => {
+    const total = getTotalItemsCount(groups)
+    if (skipNextProgressiveReset) {
+      skipNextProgressiveReset = false
+      cancelPendingRenderChunk()
+      renderedItemLimit.value = total
+      return
+    }
+    scheduleProgressiveRender(total)
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  cancelPendingRenderChunk()
+})
+
+const renderedNotebookGroups = computed<DisplayedNotebookGroup[]>(() => {
+  const groups = filteredNotebookGroups.value
+  const limit = renderedItemLimit.value
+  let remaining = limit
+  const result: DisplayedNotebookGroup[] = []
+  for (const group of groups) {
+    if (remaining <= 0) break
+    if (group.items.length <= remaining) {
+      result.push(group)
+      remaining -= group.items.length
+    } else {
+      result.push({
+        ...group,
+        items: group.items.slice(0, remaining),
+      })
+      remaining = 0
+    }
+  }
+  return result
+})
+
+const showReverseLookupBtn = computed(() =>
+  store.userConfig.notebook_action_buttons?.includes('reverse_lookup') ?? false
+)
+const showStarRecipeBtn = computed(() =>
+  store.userConfig.notebook_action_buttons?.includes('star_recipe') ?? false
+)
+
 // 监听菜单切换、搜索结果更新或分类筛选变化，自动将物品列表滚动回顶部
 watch(
   [
@@ -1718,6 +1867,7 @@ const handleActionButtonsChange = (val: (string | number)[]) => {
 const activeContextItem = ref<ItemInfo | null>(null)
 const {
   showDropdown: notebookDropdownShow,
+  hasOpenedDropdown: notebookDropdownMounted,
   dropdownX: notebookDropdownX,
   dropdownY: notebookDropdownY,
   dropdownOptions: notebookDropdownOptions,
@@ -1788,6 +1938,21 @@ const focusRecipe = (itemOrId: ItemInfo | number) => {
     }
   }
 
+  // 若目标物品依赖后续分组切换或本身在未分批渲染区域，强制立即完整渲染以便精准定位滚动
+  cancelPendingRenderChunk()
+  renderedItemLimit.value = Number.MAX_SAFE_INTEGER
+  const willChangeList = isSearchMode.value
+    || isCustomListMode.value
+    || isStarredMode.value
+    || isUserCustomQueueMode.value
+    || (selectedUiType.value !== -1 && itemInfo.uiTypeId !== selectedUiType.value)
+    || (targetJob !== null && targetJob !== props.selectedJob)
+    || (targetMenuType !== null && targetMenuType !== props.selectedMenu)
+    || (targetContentGroupKey !== null && targetContentGroupKey !== props.selectedContentGroup)
+  if (willChangeList) {
+    skipNextProgressiveReset = true
+  }
+
   // 退出搜索、自定列表、收藏列表模式
   isSearchMode.value = false
   isCustomListMode.value = false
@@ -1829,14 +1994,21 @@ const focusRecipe = (itemOrId: ItemInfo | number) => {
   })
 }
 
+const notebookCardRef = ref<{ setFolded: (folded: boolean) => void } | null>(null)
+const expandCard = () => {
+  notebookCardRef.value?.setFolded(false)
+}
+
 defineExpose({
   searchByMaterial,
   focusRecipe,
+  expandCard,
 })
 </script>
 
 <template>
   <FoldableCard
+    ref="notebookCardRef"
     card-key="workflow-content-notebooks"
     class="block-a"
     :unfoldable="!isMobile"
@@ -1913,7 +2085,7 @@ defineExpose({
           {{ t('workflow.custom_queue.title') }}
         </n-tooltip>
       </div>
-      <div class="search-input-wrapper relative">
+      <div class="search-input-wrapper relative" data-tour="workflow-notebook-search">
         <n-input-group class="w-full">
           <n-input-group-label>
             <div class="px-1 flex items-center gap-1">
@@ -2606,7 +2778,7 @@ defineExpose({
           <n-scrollbar ref="itemListScrollbarRef" trigger="none" class="flex-1" content-class="min-h-full flex flex-col">
             <div ref="itemListContainerRef" class="flex-1 flex flex-col">
               <div
-                v-for="group in filteredNotebookGroups"
+                v-for="group in renderedNotebookGroups"
                 :key="group.key"
                 class="flex flex-col gap-1 pr-0 md:pr-3 mb-2"
               >
@@ -2678,7 +2850,7 @@ defineExpose({
                   v-for="entry in group.items"
                   :key="entry.item.id"
                   :data-item-id="entry.item.id"
-                  class="flex gap-1"
+                  class="notebook-item-row flex gap-1"
                 >
                   <n-button
                     :type="selectedItem === entry.item.id ? 'primary' : 'default'"
@@ -2696,7 +2868,7 @@ defineExpose({
                     />
                   </n-button>
                   <n-button
-                    v-if="store.userConfig.notebook_action_buttons?.includes('reverse_lookup')"
+                    v-if="showReverseLookupBtn"
                     class="w-7! md:w-10! h-auto! px-0.5! md:px-1! shrink-0"
                     :title="t('item.text.reverse_recipe_lookup')"
                     @click.stop="searchByMaterial(entry.item)"
@@ -2706,7 +2878,7 @@ defineExpose({
                     </template>
                   </n-button>
                   <n-button
-                    v-if="store.userConfig.notebook_action_buttons?.includes('star_recipe')"
+                    v-if="showStarRecipeBtn"
                     class="w-7! md:w-10! h-auto! px-0.5! md:px-1! shrink-0"
                     :type="isRecipeStarred(entry.item.id) ? 'warning' : 'default'"
                     :ghost="true"
@@ -2745,6 +2917,7 @@ defineExpose({
           </n-scrollbar>
         </div>
         <n-dropdown
+          v-if="notebookDropdownMounted"
           size="small"
           placement="bottom-start"
           trigger="manual"
@@ -2865,6 +3038,15 @@ defineExpose({
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
+}
+.notebook-item-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 46px;
+}
+@supports not (content-visibility: auto) {
+  .notebook-item-row {
+    contain: layout style paint;
+  }
 }
 .search-input-wrapper {
   width: 100%;

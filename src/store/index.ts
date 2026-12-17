@@ -22,7 +22,7 @@ export const useStore = defineStore('main', {
       this.userConfig = fixUserConfig(getItem<UserConfigModel>(StorageKeys.UserConfig))
     },
     updateUserConfig() {
-      this.userConfig = fixUserConfig(this.userConfig)
+      // 原地修改后直接持久化，避免替换整个 userConfig 引用触发全应用无关 computed 重算
       setItem(StorageKeys.UserConfig, packUserConfigForStorage(this.userConfig))
     },
     setFuncConfig(value: FuncConfigModel) {

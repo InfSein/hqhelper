@@ -532,24 +532,24 @@ onMounted(async () => {
 }
 
 .update-action-btn {
-  transition: transform 0.12s ease;
+  transition: transform var(--app-duration-fast) var(--app-ease-out);
 }
 
 .update-action-btn:active:not(:disabled) {
   transform: scale(0.98);
 }
 
-/* 克制的弹簧感滑入与淡出过渡 */
+/* 统一项目动效语言的滑入与淡出过渡 */
 .update-ready-slide-enter-active {
   transition:
-    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity var(--app-duration-normal) var(--app-ease-out),
+    transform var(--app-duration-normal) var(--app-ease-out);
 }
 
 .update-ready-slide-leave-active {
   transition:
-    opacity 0.18s ease-in,
-    transform 0.18s ease-in;
+    opacity var(--app-duration-fast) var(--app-ease-in),
+    transform var(--app-duration-fast) var(--app-ease-in);
 }
 
 .update-ready-slide-enter-from,

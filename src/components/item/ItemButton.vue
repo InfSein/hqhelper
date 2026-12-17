@@ -89,6 +89,7 @@ const btnHeightVal = computed(() => {
 
 const {
   showDropdown,
+  hasOpenedDropdown,
   dropdownX,
   dropdownY,
   dropdownOptions,
@@ -195,6 +196,7 @@ const handleItemButtonClick = async () => {
       </slot>
 
       <n-dropdown
+        v-if="hasOpenedDropdown"
         size="small"
         placement="bottom-start"
         trigger="manual"

@@ -105,8 +105,18 @@ const handleFoldOrExpand = () => {
   emit('onCardFoldStatusChanged', folded.value)
 }
 
+const setFolded = (targetFolded: boolean) => {
+  if (props.unfoldable && targetFolded) return
+  if (folded.value === targetFolded) return
+  folded.value = targetFolded
+  updateUi()
+  updateCache()
+  emit('onCardFoldStatusChanged', folded.value)
+}
+
 defineExpose({
-  handleFoldOrExpand
+  handleFoldOrExpand,
+  setFolded,
 })
 </script>
 

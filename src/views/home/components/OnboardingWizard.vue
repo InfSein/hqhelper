@@ -127,9 +127,15 @@ const handleFinish = () => {
 </template>
 
 <style scoped>
-.step-fade-enter-active,
+.step-fade-enter-active {
+  transition:
+    opacity var(--app-duration-normal) var(--app-ease-out),
+    transform var(--app-duration-normal) var(--app-ease-out);
+}
 .step-fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity var(--app-duration-fast) var(--app-ease-in),
+    transform var(--app-duration-fast) var(--app-ease-in);
 }
 .step-fade-enter-from {
   opacity: 0;
@@ -138,6 +144,16 @@ const handleFinish = () => {
 .step-fade-leave-to {
   opacity: 0;
   transform: translateY(-6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-fade-enter-active,
+  .step-fade-leave-active {
+    transition: opacity var(--app-duration-fast) linear;
+  }
+  .step-fade-enter-from,
+  .step-fade-leave-to {
+    transform: none;
+  }
 }
 @media screen and (max-width: 767px) {
   .onboarding-steps :deep(.n-step-indicator) {

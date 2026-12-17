@@ -2,19 +2,49 @@
   FAR: Fixed Aspect Ratio
 -->
 
-<script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import useConfig from '@/composables/useConfig'
+<script lang="ts">
 import type { ItemInfo } from '@/types/item'
 
-const { itemLanguage } = useConfig()
-
-interface XivFARImageProps {
+export interface XivFARImageProps {
   src: string | ItemInfo
   alt?: string
   size?: number
   lazy?: boolean
 }
+
+// 所有懒加载图标共享同一个 IntersectionObserver，避免列表切换时批量创建与销毁上百个观察器实例
+const observerCallbacks = new WeakMap<Element, () => void>()
+let sharedObserver: IntersectionObserver | null = null
+
+const getSharedObserver = (): IntersectionObserver | null => {
+  if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return null
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const cb = observerCallbacks.get(entry.target)
+            if (cb) {
+              observerCallbacks.delete(entry.target)
+              sharedObserver?.unobserve(entry.target)
+              cb()
+            }
+          }
+        }
+      },
+      { rootMargin: '200px' }
+    )
+  }
+  return sharedObserver
+}
+</script>
+
+<script setup lang="ts">
+import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import useConfig from '@/composables/useConfig'
+
+const { itemLanguage } = useConfig()
+
 const props = withDefaults(defineProps<XivFARImageProps>(), {
   lazy: true,
 })
@@ -25,7 +55,7 @@ const isLoaded = ref(false)
 const loadFailed = ref(false)
 const isIntersected = ref(!props.lazy)
 
-let observer: IntersectionObserver | null = null
+let observedEl: HTMLElement | null = null
 
 const checkImgComplete = () => {
   if (imgRef.value?.complete && imgRef.value.naturalWidth > 0) {
@@ -35,19 +65,15 @@ const checkImgComplete = () => {
 
 onMounted(() => {
   if (props.lazy && containerRef.value) {
-    if ('IntersectionObserver' in window) {
-      observer = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) {
-            isIntersected.value = true
-            observer?.disconnect()
-            observer = null
-            nextTick(checkImgComplete)
-          }
-        },
-        { rootMargin: '200px' }
-      )
-      observer.observe(containerRef.value)
+    const observer = getSharedObserver()
+    if (observer) {
+      observedEl = containerRef.value
+      observerCallbacks.set(observedEl, () => {
+        observedEl = null
+        isIntersected.value = true
+        nextTick(checkImgComplete)
+      })
+      observer.observe(observedEl)
     } else {
       isIntersected.value = true
       nextTick(checkImgComplete)
@@ -58,9 +84,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  if (observer) {
-    observer.disconnect()
-    observer = null
+  if (observedEl) {
+    observerCallbacks.delete(observedEl)
+    sharedObserver?.unobserve(observedEl)
+    observedEl = null
   }
 })
 

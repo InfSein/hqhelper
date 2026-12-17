@@ -875,6 +875,13 @@
     }
   },
   "common": {
+    "tour": {
+      "default_title": "Feature Guide",
+      "prev": "Previous",
+      "next": "Next",
+      "skip": "Skip",
+      "finish": "Finish"
+    },
     "upload": "Upload",
     "project_github": "GitHub",
     "account": "Account",
@@ -2388,6 +2395,17 @@
       },
       "title": "Initial Setup Wizard"
     },
+    "reset_workflow_tour": {
+      "btn": "Reset Guide",
+      "confirm_dialog": "Reset the Recipe Calculator initial guide? It will be shown again on the Recipe Calculator page.",
+      "desc": {
+        "desc_1": "Reset the completion state of the Recipe Calculator initial guide so you can view it again."
+      },
+      "message": {
+        "success": "Recipe Calculator initial guide has been reset"
+      },
+      "title": "Recipe Calculator Initial Guide"
+    },
     "reset_main_window_bounds": {
       "btn": "Restore Default Size & Position",
       "desc": {
@@ -2744,6 +2762,39 @@
     }
   },
   "workflow": {
+    "tour": {
+      "steps": {
+        "notebook": {
+          "title": "Crafting Log",
+          "desc": "HqHelper now includes all tradable recipes in the game.\nSelect recipes here to add them to your crafting queue."
+        },
+        "notebook_search": {
+          "title": "Recipe Search",
+          "desc": "You can also search by item name, ID, item level, patch version, and more.\nClick the buttons on the right to enable advanced search or view search history."
+        },
+        "workflow_switcher": {
+          "title": "Switch Workflows",
+          "desc": "You can switch between multiple crafting queues here."
+        },
+        "switch_view": {
+          "title": "Switch to Analysis View",
+          "desc": "After selecting your items, click here to switch to the statistics & analysis view.\nYou can also switch using Shift + mouse wheel, or Left/Right arrow keys (enable in Preferences).",
+          "action_hint": "Click the highlighted button on the right, or click \"Next\" to continue"
+        },
+        "tab_statistics": {
+          "title": "Statistics",
+          "desc": "This tab categorizes all crafting materials."
+        },
+        "tab_statements": {
+          "title": "Statements",
+          "desc": "This tab displays the crafting material statement and lets you freely set the quantities you already own."
+        },
+        "tab_processes": {
+          "title": "Process",
+          "desc": "This tab automatically calculates a recommended crafting process based on your quantities in Statements."
+        }
+      }
+    },
     "custom_list": {
       "join_list": "Add this list"
     },

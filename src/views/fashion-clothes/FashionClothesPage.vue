@@ -36,7 +36,7 @@ if (!disable_workstate_cache) {
       try {
         await Promise.resolve()
         store.userConfig.fashioncloth_cache_work_state = workState.value
-        store.setUserConfig(store.userConfig)
+        store.updateUserConfig()
       } catch (error) {
         console.error('Error handling workState change:', error)
       }

@@ -75,7 +75,8 @@ hqhelper/
 │   │   │   ├── MyModal.vue        # 通用弹窗模板
 │   │   │   ├── GroupBox.vue       # 分组框
 │   │   │   ├── CompactForm.vue    # 紧凑表单
-│   │   │   └── CompactFormItem.vue
+│   │   │   ├── CompactFormItem.vue
+│   │   │   └── SpotlightTour.vue  # 遮罩高亮分步引导模板
 │   │   ├── ui/               # UI 级原子组件 (自动注册)
 │   │   │   ├── TooltipButton.vue
 │   │   │   ├── SettingItem.vue

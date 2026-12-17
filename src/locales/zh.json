@@ -886,6 +886,13 @@
     }
   },
   "common": {
+    "tour": {
+      "default_title": "功能引导",
+      "prev": "上一步",
+      "next": "下一步",
+      "skip": "跳过",
+      "finish": "完成"
+    },
     "upload": "上传",
     "search": "搜索",
     "account": "账号",
@@ -2067,6 +2074,17 @@
       },
       "title": "初始设置向导"
     },
+    "reset_workflow_tour": {
+      "btn": "重置引导",
+      "confirm_dialog": "确定要重置配方计算器的初始引导吗？重置后将重新展示页面引导。",
+      "desc": {
+        "desc_1": "重置配方计算器页面的初始功能引导状态，以便重新查看。"
+      },
+      "message": {
+        "success": "配方计算器初始引导已重置"
+      },
+      "title": "配方计算器初始引导"
+    },
     "reset_main_window_bounds": {
       "btn": "恢复初始位置和大小",
       "desc": {
@@ -2697,6 +2715,39 @@
     }
   },
   "workflow": {
+    "tour": {
+      "steps": {
+        "notebook": {
+          "title": "制作笔记",
+          "desc": "现在HqHelper已经装载了游戏内所有的可交易配方。\n在这里选取配方，可以将它们添加到待制作队列中。"
+        },
+        "notebook_search": {
+          "title": "配方搜索",
+          "desc": "也可以通过制作物品的名称/ID/品级/版本等信息进行搜索。\n还可以点击右侧的按钮来启用高级搜索或是查看搜索记录。"
+        },
+        "workflow_switcher": {
+          "title": "切换工作流",
+          "desc": "你可以在多个制作队列之间切换。"
+        },
+        "switch_view": {
+          "title": "切换至统计分析",
+          "desc": "在挑选好物品之后，即可点击此处切换到统计页面。\n还可以通过shift+鼠标滚轮、键盘左右键(需要在偏好设置中启用)来进行切换。",
+          "action_hint": "点击高亮的向右按钮，或点击“下一步”切换到分析页面。"
+        },
+        "tab_statistics": {
+          "title": "统计",
+          "desc": "此标签页会对制作素材进行归类。"
+        },
+        "tab_statements": {
+          "title": "报表",
+          "desc": "此标签页会展示制作素材报表，并允许你自由设置已有数量。"
+        },
+        "tab_processes": {
+          "title": "流程",
+          "desc": "此标签页会根据你在报表中的设置自动计算推荐的制作流程。"
+        }
+      }
+    },
     "import": {
       "itemlist": {
         "message": {

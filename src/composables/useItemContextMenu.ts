@@ -46,6 +46,8 @@ export function useItemContextMenu(
   const router = useRouter()
 
   const showDropdown = ref(false)
+  /** 首次打开右键菜单前保持懒挂载，避免列表渲染时为每行预建菜单项与弹窗实例 */
+  const hasOpenedDropdown = ref(false)
   const dropdownX = ref(0)
   const dropdownY = ref(0)
 
@@ -103,6 +105,7 @@ export function useItemContextMenu(
   }
 
   const dropdownOptions = computed(() => {
+    if (!hasOpenedDropdown.value) return []
     const itemInfo = getItem()
     if (!itemInfo.id) return []
     const itemCraftInfo = itemInfo.craftInfo || (itemInfo.id ? getItemInfo(itemInfo.id)?.craftInfo : undefined)
@@ -376,6 +379,7 @@ export function useItemContextMenu(
 
   const handleContextMenu = (e: MouseEvent) => {
     e.preventDefault()
+    hasOpenedDropdown.value = true
     showDropdown.value = false
     nextTick(() => {
       showDropdown.value = true
@@ -397,9 +401,12 @@ export function useItemContextMenu(
     touchTimer = setTimeout(() => {
       const touch = e.touches?.[0]
       if (touch) {
+        hasOpenedDropdown.value = true
         dropdownX.value = touch.clientX
         dropdownY.value = touch.clientY
-        showDropdown.value = true
+        nextTick(() => {
+          showDropdown.value = true
+        })
       } else {
         console.error('[useItemContextMenu] No touches found in touchstart event:', e)
       }
@@ -417,6 +424,7 @@ export function useItemContextMenu(
 
   return {
     showDropdown,
+    hasOpenedDropdown,
     dropdownX,
     dropdownY,
     dropdownOptions,

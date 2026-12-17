@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import type { ItemInfo } from '@/types/item'
 import type { MacroGenerateMode } from '@/types/config/func'
 import type { RecipeDifficulty, RecordedCraftMacro } from '@/types/workstate/macromanage'
@@ -43,6 +43,13 @@ const modalMatchedMacrosData = ref<MatchedMacrosModalData>({
 const showModalFeedback = ref(false)
 const showModalFeedbackHistory = ref(false)
 const highlightFeedbackId = ref<number | undefined>(undefined)
+
+// 记录当前已打开的偏好设置弹窗数量，供页面引导避让弹窗遮挡
+const openPreferencesModalCount = ref(0)
+const isPreferencesModalOpen = computed(() => openPreferencesModalCount.value > 0)
+const setPreferencesModalOpenState = (opened: boolean) => {
+  openPreferencesModalCount.value = Math.max(0, openPreferencesModalCount.value + (opened ? 1 : -1))
+}
 
 export function useAppModals() {
   const store = useStore()
@@ -154,6 +161,9 @@ export function useAppModals() {
     showModalFeedbackHistory,
     highlightFeedbackId,
     displayFeedbackHistoryModal,
+
+    isPreferencesModalOpen,
+    setPreferencesModalOpenState,
   }
 }
 
