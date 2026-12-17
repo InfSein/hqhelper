@@ -138,7 +138,7 @@ const syncRangeGroups = computed(() => {
       children: [
         {
           value: HqList.WorkstateBackupMain,
-          label: t('common.main_ui'),
+          label: t('common.appfunc.hqwb'),
         },
         {
           value: HqList.WorkstateBackupGatherClock,
@@ -158,7 +158,7 @@ const syncRangeGroups = computed(() => {
         },
         {
           value: HqList.WorkstateBackupWorkflow,
-          label: t('common.appfunc.workflow'),
+          label: t('common.appfunc.workflow_calc'),
         },
         {
           value: HqList.WorkstateBackupMacromanage,
@@ -193,6 +193,36 @@ const getUpdateTimeText = (time: number) => {
     return t('cloud.text.last_upload', new Date(time).toLocaleString())
   }
   return t('cloud.text.not_uploaded')
+}
+
+/**
+ * 判断上传版本是否为早期版本（版本号为空或 2.x 版本）
+ */
+const isLegacyUploadVersion = (version: string) => {
+  const ver = version.trim()
+  if (!ver) return true
+  return /^v?2(\.|$)/i.test(ver)
+}
+
+/**
+ * 判断指定模块的云端已上传数据是否来自早期版本
+ */
+const isLegacyCloudData = (listtype: HqList) => {
+  const data = cloudLists.value?.[listtype]
+  // 仅校验已加载成功且云端存在记录的模块，排除加载失败或尚未上传的模块
+  if (!data?.load_succeed || !data.id) return false
+  return isLegacyUploadVersion(data.upload_version)
+}
+
+/**
+ * 获取早期版本提示文本行
+ */
+const getLegacyVersionDescriptions = (listtype: HqList) => {
+  const ver = cloudLists.value?.[listtype]?.upload_version?.trim() || t('common.unknown')
+  return [
+    t('cloud.message.legacy_version_warn_1', { ver }),
+    t('cloud.message.legacy_version_warn_2'),
+  ]
 }
 
 const handleSelectAll = () => {
@@ -600,9 +630,22 @@ const handleDownload = async () => {
                   :key="`syncrange-${item.value}`"
                   class="item"
                 >
-                  <n-checkbox v-model:checked="syncRange[item.value]">
-                    {{ item.label }}
-                  </n-checkbox>
+                  <div class="item-header flex items-center gap-0.5">
+                    <n-checkbox v-model:checked="syncRange[item.value]">
+                      {{ item.label }}
+                    </n-checkbox>
+                    <span
+                      v-if="!loading && isLegacyCloudData(item.value)"
+                      class="inline-flex items-center shrink-0 -translate-y-px"
+                    >
+                      <HelpButton
+                        icon="warning"
+                        color="var(--app-color-warning)"
+                        :size="16"
+                        :descriptions="getLegacyVersionDescriptions(item.value)"
+                      />
+                    </span>
+                  </div>
                   <div class="desc">
                     <div v-if="loading" class="text">{{ t('cloud.text.loading') }}</div>
                     <div v-else-if="!cloudLists?.[item.value]?.load_succeed" class="text error">{{ t('common.load_failed') }}</div>
@@ -663,6 +706,11 @@ const handleDownload = async () => {
       flex-direction: column;
       gap: 5px;
       padding: 1px 6px 3px;
+
+      /* 移除复选框标签右侧默认内边距，避免与警告图标间距过大 */
+      .item-header :deep(.n-checkbox__label) {
+        padding-right: 0;
+      }
 
       .desc>.text {
         line-height: 1;
