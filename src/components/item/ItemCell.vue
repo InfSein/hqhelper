@@ -18,7 +18,7 @@ interface ItemCellProps {
   itemSpanMaxWidth?: string
   containerId?: string
 }
-defineProps<ItemCellProps>()
+const props = defineProps<ItemCellProps>()
 
 const getJobName = (jobInfo: XivJob) => {
   switch (store.userConfig.language_ui) {
@@ -30,16 +30,34 @@ const getJobName = (jobInfo: XivJob) => {
       return (jobInfo?.job_name_zh || t('common.unknown')).substring(0, 2)
   }
 }
-const getTradeCost = (itemInfo: ItemInfo, amount: number) => {
-  if (!itemInfo.tradeInfo) return undefined
-  const cost = itemInfo.tradeInfo
-  const receive = itemInfo.tradeInfo.receiveCount || 1
-  const totalCost = amount * cost.costCount / receive
+
+// 与第一行 ItemSpan 保持一致的最大宽度约束，确保表格等自适应宽度场景下第二行也能正常触发省略
+const detailMaxWidthStyle = computed(() => {
+  return props.itemSpanMaxWidth ? { maxWidth: props.itemSpanMaxWidth } : undefined
+})
+
+const craftSubText = computed(() => {
+  const craftInfo = props.itemInfo.craftInfo
+  if (!craftInfo?.jobId) return ''
+  return getJobName(XivJobs[craftInfo.jobId]) + ' ' + t('common.val_level', craftInfo.craftLevel) + '★'.repeat(craftInfo.starCount || 0)
+})
+
+const gatherSubText = computed(() => {
+  const gatherInfo = props.itemInfo.gatherInfo
+  if (!gatherInfo?.jobId) return ''
+  return getJobName(XivJobs[gatherInfo.jobId]) + ' ' + t('common.val_level', gatherInfo.level) + '★'.repeat(gatherInfo.star || 0)
+})
+
+const tradeCost = computed(() => {
+  if (!props.itemInfo.tradeInfo) return undefined
+  const cost = props.itemInfo.tradeInfo
+  const receive = props.itemInfo.tradeInfo.receiveCount || 1
+  const totalCost = props.amount * cost.costCount / receive
   return {
     costItem: cost.costId,
-    costCount: (totalCost < 0) ? 0 : totalCost
+    costCount: (totalCost < 0) ? 0 : totalCost,
   }
-}
+})
 </script>
 
 <template>
@@ -50,60 +68,61 @@ const getTradeCost = (itemInfo: ItemInfo, amount: number) => {
         :src="itemInfo"
       />
     </div>
-    <div class="min-w-0 flex-1">
+    <div class="min-w-0 flex-1" :style="detailMaxWidthStyle">
       <div>
         <ItemSpan hide-icon :hide-pop-icon="hidePopIcon" :item-info="itemInfo" :span-max-width="itemSpanMaxWidth" :container-id="containerId" />
       </div>
-      <div class="text-app-xs flex gap-x-0.75">
-        <div v-if="itemInfo.craftInfo?.jobId" class="flex items-center gap-0.5 crafter">
+      <div class="text-app-xs flex gap-x-0.75 min-w-0 max-w-full">
+        <div v-if="itemInfo.craftInfo?.jobId" class="flex items-center gap-0.5 min-w-0 max-w-full crafter">
           <XivFARImage
             :src="XivJobs[itemInfo.craftInfo.jobId].job_icon_url"
             :size="12"
           />
-          <span>
-            {{ getJobName(XivJobs[itemInfo.craftInfo.jobId]) + ' ' + t('common.val_level', itemInfo.craftInfo.craftLevel) + '★'.repeat(itemInfo.craftInfo?.starCount || 0) }}
+          <span class="truncate min-w-0" :title="craftSubText">
+            {{ craftSubText }}
           </span>
         </div>
-        <div v-else-if="itemInfo.gatherInfo?.jobId" class="flex items-center gap-0.5 gatherer">
+        <div v-else-if="itemInfo.gatherInfo?.jobId" class="flex items-center gap-0.5 min-w-0 max-w-full gatherer">
           <XivFARImage
             :src="XivJobs[itemInfo.gatherInfo.jobId].job_icon_url"
             :size="12"
           />
-          <span>
-            {{ getJobName(XivJobs[itemInfo.gatherInfo.jobId]) + ' ' + t('common.val_level', itemInfo.gatherInfo.level) + '★'.repeat(itemInfo.gatherInfo?.star || 0) }}
+          <span class="truncate min-w-0" :title="gatherSubText">
+            {{ gatherSubText }}
           </span>
         </div>
-        <div v-else-if="itemInfo.canReduceFrom?.length" class="flex items-center gap-0.5 reduce">
+        <div v-else-if="itemInfo.canReduceFrom?.length" class="flex items-center gap-0.5 min-w-0 max-w-full reduce">
           <XivFARImage
             src="./ui/reduce.png"
             :size="12"
           />
-          <span>{{ t('common.reduce') }}</span>
+          <span class="truncate min-w-0" :title="t('common.reduce')">{{ t('common.reduce') }}</span>
         </div>
-        <div v-else-if="getTradeCost(itemInfo, amount)">
+        <div v-else-if="tradeCost" class="min-w-0 max-w-full">
           <ItemSpan
-            :item-info="getItemInfo(getTradeCost(itemInfo, amount)!.costItem)"
+            :item-info="getItemInfo(tradeCost.costItem)"
             :img-size="12"
-            :amount="getTradeCost(itemInfo, amount)!.costCount"
+            :amount="tradeCost.costCount"
+            :span-max-width="itemSpanMaxWidth"
             hide-pop-icon hide-name show-amount
             container-style="gap: 0;"
           />
         </div>
-        <div v-else-if="itemInfo.isFishingItem" class="flex items-center gap-0.5 fishing">
+        <div v-else-if="itemInfo.isFishingItem" class="flex items-center gap-0.5 min-w-0 max-w-full fishing">
           <XivFARImage
             :src="XivJobs[18].job_icon_url"
             :size="12"
           />
-          <span>{{ getJobName(XivJobs[18]) }}</span>
+          <span class="truncate min-w-0" :title="getJobName(XivJobs[18])">{{ getJobName(XivJobs[18]) }}</span>
         </div>
-        <div v-else-if="itemInfo.isCrystal" class="flex items-center gap-0.5 crystal">
+        <div v-else-if="itemInfo.isCrystal" class="flex items-center gap-0.5 min-w-0 max-w-full crystal">
           <XivFARImage
             src="https://icon.nbbjack.com/060000/060151.png"
             :size="12"
           />
-          <span>{{ t('game.crystal') }}</span>
+          <span class="truncate min-w-0" :title="t('game.crystal')">{{ t('game.crystal') }}</span>
         </div>
-        <div v-else>{{ t('common.other') }}</div>
+        <div v-else class="truncate min-w-0" :title="t('common.other')">{{ t('common.other') }}</div>
       </div>
     </div>
   </div>
