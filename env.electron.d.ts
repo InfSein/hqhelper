@@ -1,4 +1,6 @@
 // env.electron.d.ts
+import type { ConnectionStatus, ConnectionTestResult } from '@/types/inventory'
+
 export interface ElectronAPI {
   /**
    * @deprecated 此接口已被弃用且没有实际效果，请勿使用
@@ -35,6 +37,10 @@ export interface ElectronAPI {
   downloadUpdatePack: (url: string) => Promise<string>;
   /** 从给定URL下载文件，并在下载成功后打开 */
   downloadAndOpen: (url: string, fileName: string) => Promise<string>;
+  /** (v8+) 后台静默下载、校验并准备前端或客户端自动更新 */
+  prepareAutoUpdate?: (request: AutoUpdateRequest) => Promise<AutoUpdateResult>;
+  /** (v8+) 应用已就绪的自动更新；relaunch 为 true 时重启生效，false 时在退出阶段执行 */
+  applyPendingUpdate?: (relaunch?: boolean) => Promise<boolean>;
   /** 下载进度信息回调 */
   onUpdateProgress: (callback: (progressData: ProgressData) => void) => void;
   /** 调用默认浏览器打开给定URL */
@@ -51,6 +57,16 @@ export interface ElectronAPI {
   updateTitleBarTheme: (isDarkMode: boolean) => void;
   /** 打开开发者工具 */
   openDevTools: () => void;
+  /** (v8+) 恢复主窗口初始位置和大小 */
+  resetMainWindowBounds?: () => void;
+}
+
+export interface WebSocketAPI {
+  onMessage: (callback: (data: unknown) => void) => () => void;
+  onStatusChange: (callback: (status: ConnectionStatus) => void) => () => void;
+  connect: (settings: { port: number; token: string }) => Promise<boolean>;
+  disconnect: () => Promise<void>;
+  testConnection: (settings: { port: number; token: string }) => Promise<ConnectionTestResult>;
 }
 
 export type ProcessStage = "requesting" | "downloading" | "extracting" | "replacing" | "cleaning" | "relaunching" | "opening" | "end";
@@ -71,9 +87,24 @@ export interface ProgressData {
   };
 }
 
+export interface AutoUpdateRequest {
+  kind: "client" | "frontend";
+  version: string;
+  urls: string[];
+  fileName?: string;
+}
+
+export interface AutoUpdateResult {
+  ready: boolean;
+  kind?: "client" | "frontend";
+  version?: string;
+  error?: string;
+}
+
 // 将 `ElectronAPI` 类型暴露到全局 `window` 对象上
 declare global {
   interface Window {
     electronAPI: undefined | ElectronAPI;
+    wsApi: undefined | WebSocketAPI;
   }
 }
