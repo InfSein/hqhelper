@@ -59,7 +59,7 @@ const getJobName = (jobId: number) => {
 const jobImageSize = computed(() => {
   // * 移动端
   if (isMobile.value) {
-    return 32
+    return 36
   }
   // * PC端
   if (window.devicePixelRatio >= 2) {
@@ -117,7 +117,7 @@ const isJobGroupAvailable = (group: number[]) => {
             {{ getRoleName(role) }}
           </span>
         </template>
-        <n-flex :size="[4,4]">
+        <n-flex :size="isMobile ? [6, 6] : [4, 4]">
           <div
             v-for="job in role.jobs"
             :key="'job-'+job"

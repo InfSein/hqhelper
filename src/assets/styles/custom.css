@@ -100,3 +100,64 @@ code {
   border-radius: 4px;
   font-family: inherit;
 }
+
+/* 移动端 Naive UI 通用体验增强 */
+.app-mobile .n-back-top {
+  width: 40px !important;
+  height: 40px !important;
+  right: 12px !important;
+  bottom: calc(18px + var(--safe-bottom)) !important;
+  opacity: 0.78;
+}
+.app-mobile .has-mobile-bottom-bar .n-back-top {
+  bottom: calc(74px + var(--safe-bottom)) !important;
+}
+
+/* 移动端横向溢出 Tab 增加边缘渐变滚动提示 */
+.app-mobile .n-tabs .n-tabs-nav-scroll-wrapper.n-tabs-nav-scroll-wrapper--shadow-end::after {
+  box-shadow: inset -14px 0 10px -8px rgba(0, 0, 0, 0.22);
+}
+.app-mobile .n-tabs .n-tabs-nav-scroll-wrapper.n-tabs-nav-scroll-wrapper--shadow-start::before {
+  box-shadow: inset 14px 0 10px -8px rgba(0, 0, 0, 0.22);
+}
+
+/* 移动端弹窗自适应高度约束，防止小屏溢出并保证主体可滚 */
+.app-mobile .app-responsive-modal.n-card {
+  width: calc(100vw - 16px) !important;
+  max-width: calc(100vw - 16px) !important;
+  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)) !important;
+  display: flex;
+  flex-direction: column;
+}
+.app-mobile .app-responsive-modal.n-card > .n-card-header {
+  flex-shrink: 0;
+  padding: 12px 14px 8px !important;
+}
+.app-mobile .app-responsive-modal.n-card > .n-card__content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px 14px 12px !important;
+}
+.app-mobile .app-responsive-modal.n-card > .n-card__action {
+  flex-shrink: 0;
+  padding: 10px 14px calc(10px + var(--safe-bottom)) !important;
+}
+/* 移动端底部消息提示避让底部导航栏/汇总栏 */
+.n-message-container.n-message-container--bottom {
+  bottom: calc(68px + var(--safe-bottom)) !important;
+}
+
+/* 触屏按钮轻柔按压反馈 */
+@media (hover: none) and (pointer: coarse) {
+  .n-button:not(.n-button--disabled):active {
+    transform: scale(0.97);
+    transition: transform var(--app-duration-fast) var(--app-ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .n-button:not(.n-button--disabled):active {
+    transform: none;
+  }
+}

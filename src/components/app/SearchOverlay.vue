@@ -9,10 +9,12 @@ import {
 import useConfig from '@/composables/useConfig'
 import { useLocale } from '@/composables/useLocale'
 import { useItemLocale } from '@/composables/useItemLocale'
+import { useResponsive } from '@/composables/useResponsive'
 
 const { t } = useLocale()
 const { theme } = useConfig()
 const { getItemName, getItemSubName } = useItemLocale()
+const { isMobile } = useResponsive()
 
 export interface SearchOverlayProps {
   /** 候选数据源数组 */
@@ -271,7 +273,7 @@ onBeforeUnmount(() => {
       @keydown.enter.prevent="handleKeyEnter"
     >
       <!-- Search Input Header -->
-      <div class="search-header h-13 flex items-center gap-3 px-4 border-b border-border box-border overflow-hidden shrink-0">
+      <div class="search-header h-13 flex items-center gap-2.5 px-3.5 border-b border-border box-border overflow-hidden shrink-0">
         <n-icon :size="22" class="text-sub shrink-0">
           <SearchRound />
         </n-icon>
@@ -279,21 +281,31 @@ onBeforeUnmount(() => {
           ref="searchInputRef"
           v-model="searchQuery"
           type="text"
-          class="grow bg-transparent border-none outline-none text-text text-app-base placeholder:text-sub"
-          :placeholder="placeholder || t('common.search_overlay.placeholder')"
+          class="grow min-w-0 bg-transparent border-none outline-none text-text text-app-base placeholder:text-sub"
+          :placeholder="isMobile ? t('mobile.search_placeholder') : (placeholder || t('common.search_overlay.placeholder'))"
           @input="handleInput"
         />
         <div
           v-if="searchQuery"
           role="button"
           tabindex="0"
-          class="cursor-pointer text-sub hover:text-text shrink-0 flex items-center justify-center w-6 h-6 rounded-full hover:bg-bg-hover transition-colors"
+          class="cursor-pointer text-sub hover:text-text shrink-0 flex items-center justify-center w-8 h-8 rounded-full hover:bg-bg-hover transition-colors"
           @click="clearQuery"
         >
           <n-icon :size="18">
             <CloseRound />
           </n-icon>
         </div>
+        <n-button
+          v-if="isMobile"
+          quaternary
+          size="small"
+          class="shrink-0"
+          style="min-height: 36px; padding: 0 8px;"
+          @click="show = false"
+        >
+          {{ t('common.cancel') }}
+        </n-button>
       </div>
 
       <!-- Results Container (Fixed Height 330px) -->
@@ -382,7 +394,7 @@ onBeforeUnmount(() => {
                   {{ tag }}
                 </span>
                 <n-icon
-                  v-if="activeIndex === idx"
+                  v-if="!isMobile && activeIndex === idx"
                   class="text-primary text-app-sm"
                 >
                   <SubdirectoryArrowLeftRound />
@@ -395,9 +407,10 @@ onBeforeUnmount(() => {
 
       <!-- Footer Bar -->
       <div
+        v-if="!isMobile || (debouncedQuery.trim() && filteredItems.length > 0)"
         class="search-footer px-4 py-2 border-t border-border flex items-center justify-between text-sub text-app-xs select-none shrink-0"
       >
-        <div class="flex items-center gap-3">
+        <div v-if="!isMobile" class="flex items-center gap-3">
           <span class="flex items-center gap-1">
             <kbd class="border border-border rounded px-1 text-app-2xs bg-bg">↑</kbd>
             <kbd class="border border-border rounded px-1 text-app-2xs bg-bg">↓</kbd>
@@ -408,7 +421,7 @@ onBeforeUnmount(() => {
             <span>{{ t('common.search_overlay.select') }}</span>
           </span>
         </div>
-        <div v-if="debouncedQuery.trim() && filteredItems.length > 0" class="text-app-xs">
+        <div v-if="debouncedQuery.trim() && filteredItems.length > 0" class="text-app-xs ml-auto">
           {{ t('common.search_overlay.results_count', { count: filteredItems.length }) }}
         </div>
       </div>

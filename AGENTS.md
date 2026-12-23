@@ -212,8 +212,8 @@ hqhelper/
 
 ### 4.6 响应式
 
-- 通过 `useResponsive()` composable 获取 `isMobile`
-- 移动端判定：`window.innerWidth < window.innerHeight`
+- 通过 `useResponsive()` composable 获取 `isMobile`、`layoutMode`（`mobile`/`tablet`/`desktop`）、`isTouchDevice` 等响应式状态
+- 移动端判定：基于视口宽度与高度断点（`viewportWidth < 768` 或短屏横屏手机 `viewportHeight < 500 && viewportWidth < 1024`），而非单纯宽高比
 - 使用 Naive UI 的 `n-grid` 配合 `item-responsive` 实现响应式布局
 - 使用 `span="4 600:2 1340:1"` 格式定义断点响应
 

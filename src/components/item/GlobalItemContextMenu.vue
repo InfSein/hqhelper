@@ -26,6 +26,8 @@ import useUiTools from '@/composables/useUiTools'
 import { useLocale } from '@/composables/useLocale'
 import { useAppModals } from '@/composables/useAppModals'
 import { useStore } from '@/store'
+import { useResponsive } from '@/composables/useResponsive'
+import XivFARImage from '@/components/ui/XivFARImage.vue'
 import {
   copyItemContent,
   registerItemCopyNotifier,
@@ -33,6 +35,7 @@ import {
 } from '@/composables/useGlobalItemContextMenu'
 
 const { t } = useLocale()
+const { isMobile } = useResponsive()
 const { joinItemsToWorkflow } = useAppModals()
 const NAIVE_UI_MESSAGE = useMessage()
 const { itemLanguage } = useConfig()
@@ -376,23 +379,130 @@ const dropdownOptions = computed(() => {
   ]
 })
 
+interface MobileActionGroup {
+  title?: string
+  items: { key: string; label: string; icon?: () => any; click?: () => void }[]
+}
+
+/** 移动端拍平嵌套子菜单为分组列表，消除触屏级联菜单溢出屏幕的问题 */
+const mobileActionGroups = computed<MobileActionGroup[]>(() => {
+  if (!isMobile.value || !hasOpenedDropdown.value) return []
+  const groups: MobileActionGroup[] = []
+  let currentGroup: MobileActionGroup = { items: [] }
+
+  const flushCurrent = () => {
+    if (currentGroup.items.length) {
+      groups.push(currentGroup)
+      currentGroup = { items: [] }
+    }
+  }
+
+  for (const opt of dropdownOptions.value as any[]) {
+    if (opt.show === false) continue
+    if (opt.type === 'divider') {
+      flushCurrent()
+      continue
+    }
+    if (Array.isArray(opt.children)) {
+      const visibleChildren = opt.children.filter((c: any) => c.show !== false && c.type !== 'divider')
+      if (visibleChildren.length) {
+        flushCurrent()
+        groups.push({
+          title: opt.label,
+          items: visibleChildren.map((c: any) => ({
+            key: c.key,
+            label: c.label,
+            icon: c.icon,
+            click: c.click,
+          })),
+        })
+      }
+    } else {
+      currentGroup.items.push({
+        key: opt.key,
+        label: opt.label,
+        icon: opt.icon,
+        click: opt.click,
+      })
+    }
+  }
+  flushCurrent()
+  return groups
+})
+
 const handleSelect = (_key: string | number, option: any) => {
   closeGlobalItemContextMenu()
   option?.click?.()
 }
+
+const handleMobileActionClick = (item: { click?: () => void }) => {
+  closeGlobalItemContextMenu()
+  item.click?.()
+}
 </script>
 
 <template>
-  <n-dropdown
-    v-if="hasOpenedDropdown"
-    size="small"
-    placement="bottom-start"
-    trigger="manual"
-    :x="dropdownX"
-    :y="dropdownY"
-    :options="dropdownOptions"
-    :show="showDropdown"
-    :on-clickoutside="closeGlobalItemContextMenu"
-    @select="handleSelect"
-  />
+  <template v-if="hasOpenedDropdown">
+    <n-drawer
+      v-if="isMobile"
+      :show="showDropdown"
+      placement="bottom"
+      height="auto"
+      :style="{ maxHeight: '78dvh' }"
+      :auto-focus="false"
+      @update:show="(val: boolean) => { if (!val) closeGlobalItemContextMenu() }"
+    >
+      <n-drawer-content
+        closable
+        :body-content-style="{ padding: '8px 14px calc(16px + var(--safe-bottom))' }"
+      >
+        <template #header>
+          <div v-if="activeItem" class="flex items-center gap-2 min-w-0 pr-2">
+            <XivFARImage :size="22" :src="activeItem" class="shrink-0" />
+            <span class="font-bold text-app-base truncate">{{ getItemDisplayName(activeItem) }}</span>
+          </div>
+        </template>
+        <div class="flex flex-col gap-3">
+          <div v-for="(group, gIdx) in mobileActionGroups" :key="gIdx" class="flex flex-col gap-1">
+            <div v-if="group.title" class="text-app-xs font-semibold text-sub px-2 pt-1 select-none">
+              {{ group.title }}
+            </div>
+            <n-button
+              v-for="act in group.items"
+              :key="act.key"
+              quaternary
+              class="mobile-sheet-action-btn"
+              @click="handleMobileActionClick(act)"
+            >
+              <template v-if="act.icon" #icon>
+                <component :is="act.icon" />
+              </template>
+              <span class="truncate">{{ act.label }}</span>
+            </n-button>
+          </div>
+        </div>
+      </n-drawer-content>
+    </n-drawer>
+    <n-dropdown
+      v-else
+      size="small"
+      placement="bottom-start"
+      trigger="manual"
+      :x="dropdownX"
+      :y="dropdownY"
+      :options="dropdownOptions"
+      :show="showDropdown"
+      :on-clickoutside="closeGlobalItemContextMenu"
+      @select="handleSelect"
+    />
+  </template>
 </template>
+
+<style scoped>
+.mobile-sheet-action-btn {
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0 12px;
+  width: 100%;
+}
+</style>

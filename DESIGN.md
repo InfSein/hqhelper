@@ -428,32 +428,61 @@ import { SettingsSharp, HomeOutlined, KeyboardArrowUpRound } from '@vicons/mater
 
 ---
 
-## 9. 响应式设计
+## 9. 响应式设计与移动端交互规范
 
-### 9.1 移动端判定
+### 9.1 移动端判定与布局模式
+
+通过 `useResponsive()` 获取多维响应式状态（替代单纯宽高比判断，避免横屏手机误判为桌面端或竖屏大屏误判为移动端）：
 
 ```ts
-const { isMobile } = useResponsive()
-// isMobile = window.innerWidth < window.innerHeight
+const {
+  isMobile,        // isCompactWidth || (isCompactHeight && viewportWidth < 1024)
+  layoutMode,      // "mobile" (< 768px) | "tablet" (768–1023px) | "desktop" (>= 1024px)
+  isTouchDevice,   // coarse pointer / no hover 检测
+  isCompactWidth,  // viewportWidth < 768
+  isCompactHeight, // viewportHeight < 500
+  viewportWidth,
+  viewportHeight,
+} = useResponsive()
 ```
 
-### 9.2 响应式调整要点
+### 9.2 移动端安全区、动态视口与共享工具类
+
+- **动态视口与安全区变量**（`src/assets/styles/base.css`）：
+  - 全屏布局优先使用 `100dvh` 替代 `100vh`，避免移动端浏览器地址栏伸缩导致的裁切
+  - 定义 `--safe-top`、`--safe-bottom`、`--safe-left`、`--safe-right`（映射到 `env(safe-area-inset-*)`），所有固定顶栏、底栏、底部抽屉与弹窗页脚必须适配安全区
+  - 定义 `--app-header-height`：桌面端 `69px`，移动端 `calc(54px + var(--safe-top))`
+  - 在 `@media (hover: none) and (pointer: coarse)` 下，强制表单输入框字号不低于 `16px`，防止 iOS Safari 聚焦缩放
+- **共享移动端样式类**（`src/assets/styles/shared.css` / `custom.css`）：
+  - `.mobile-scroll-x`：横向平滑滚动条（隐藏滚动条、支持 `-webkit-overflow-scrolling: touch`）
+  - `.mobile-sticky-bar`：移动端吸底悬浮汇总/导航栏（自动叠加 `--safe-bottom` 内边距）
+  - `.has-mobile-bottom-bar`：当页面存在移动端固定底栏时标记于 `#main-container`，使 `.n-back-top` 等悬浮按钮自动上移避让
+  - `.app-responsive-modal`：`MyModal` 自动挂载，确保移动端弹窗在 `100dvh` 内弹性滚动不溢出且禁用拖拽
+
+### 9.3 响应式调整要点
 
 | 场景 | 桌面端 | 移动端 |
 |------|--------|--------|
+| 顶栏高度与内容 | `69px`，Logo + 完整水平菜单 + ET/通知/账户 | `54px + safe-top`，子页面显示返回键+页面标题、ET 快捷按钮、通知铃铛与全高分组抽屉 |
 | Toast 消息位置 | `top` | `bottom` |
 | Tooltip 触发方式 | `hover` | `manual` (禁用) |
-| 表单输入框宽度 | `60%` ~ `70%` | `75%` ~ `85%` |
+| 物品详情 / 快捷操作 | `ItemPop` 悬浮气泡 + 右键级联菜单 | 整行点击唤起底部详情抽屉 (`n-drawer`)；长按（带 10px 容差与触觉反馈）或「更多操作」唤起扁平分组底部 Action Sheet |
+| 数量步进器 (`Stepper`) | `size="small"` | `size="medium"`（36×36px 触控热区）+ `inputmode="numeric"` |
+| 标题栏 `.square-action` | 22×22px，hover 展开文字 | 34×34px 固定触控按钮，不触发 hover 宽度抖动 |
+| 表单与设置项 (`SettingItem`) | 定宽控件 | 控件自动 `100%` 宽度，单选组允许换行 |
+| 复杂表格/多栏视图 | 完整表格 / 多列并排 | 卡片行列表 / 移动端底部 3-Tab 导航（如工作流页） / 横向胶囊切换条 |
+| 嵌套滚动容器 | 固定高度内部滚动 | 移动端取消多余嵌套滚动，随主文档自然滚动 |
 | 下拉菜单展开触发 | `hover` | `click` |
-| 账户面板 | 显示 | 隐藏 |
 | 开发模式标签 | 显示 | 隐藏 |
 
-### 9.3 CSS class 标记
+### 9.4 CSS class 标记
 
 根组件 `div` 上会添加以下 class 组合以供 CSS 选择器使用：
 - `lang-zh` / `lang-en` / `lang-ja` — 当前语言
 - `theme-light` / `theme-dark` — 当前主题
-- `app-mobile` / `app-desktop` — 设备类型
+- `app-mobile` / `app-desktop` — 设备形态
+- `bp-mobile` / `bp-tablet` / `bp-desktop` — 视口宽度断点
+- `input-touch` / `input-mouse` — 主输入方式（触屏 / 指针）
 - `env-web` / `env-electron` — 运行环境
 - `env-overlay` — 悬浮窗模式
 
@@ -461,7 +490,7 @@ const { isMobile } = useResponsive()
 
 ## 10. 滚动条
 
-项目自定义了 WebKit 滚动条样式（见 `scrollbar.css`）：
+项目仅在支持精细指针的桌面端（`@media (hover: hover) and (pointer: fine)`）自定义 WebKit 滚动条样式（见 `scrollbar.css`）；移动端/触屏设备保留原生轻量滚动条以避免挤压内容宽度：
 
 - 滚动条宽度：`15px`
 - 滑块颜色：`#8b8b8b`（悬浮 `#606060`）
@@ -478,12 +507,13 @@ const { isMobile } = useResponsive()
 - [ ] 颜色：使用 CSS 变量或 Tailwind 语义类名，不硬编码
 - [ ] 主题：在亮色和暗色主题下均正常显示
 - [ ] 毛玻璃：卡片级组件考虑 `.glasscard` 支持
-- [ ] 响应式：在桌面和移动端均可正常使用
-- [ ] 字体：使用项目字体栈，不引入额外字体
+- [ ] 响应式：在桌面、竖屏手机、小屏（375px）与横屏手机下均可正常使用，无横向溢出与嵌套滚动陷阱
+- [ ] 触控热区：移动端核心交互按钮 ≥ 36–44px，不依赖 `hover` 暴露关键信息
+- [ ] 字体：使用项目字体栈与 `text-app-*` 语义字号，不引入额外字体
 - [ ] 图标：使用 `@vicons/material`，通过 `n-icon` 渲染
 - [ ] 按钮：使用 Naive UI `n-button` 或项目 `TooltipButton`
-- [ ] 弹窗：使用 `MyModal` 模板，命名 `ModalXxx.vue`
+- [ ] 弹窗：使用 `MyModal` 模板，命名 `ModalXxx.vue`（移动端自动限高并避让安全区）
 - [ ] 卡片：使用 `FoldableCard` 或 Naive UI `n-card embedded`
-- [ ] 间距：遵循现有间距规范（10px gap、1rem padding）
-- [ ] 文字：所有可见文本使用 i18n
-- [ ] 动画：新增动画应克制、流畅，与现有风格统一
+- [ ] 间距：遵循现有间距规范（10px gap、桌面 1rem / 移动 10px padding）
+- [ ] 文字：所有可见文本使用 i18n（同步更新 zh / en / ja）
+- [ ] 动画：新增动画应克制、流畅，尊重 `prefers-reduced-motion` 并与现有风格统一

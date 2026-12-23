@@ -32,30 +32,33 @@ const demoItem3 = computed(() => getItemInfo(44164))
     </div>
 
     <!-- Interactive Playground -->
-    <n-alert type="success" :title="t('onboarding.step_3.playground_tip')">
-      <n-table v-if="isMobile" :single-line="false" size="small">
-        <tbody>
-          <tr>
-            <th class="font-bold! w-16 text-center whitespace-nowrap">{{ t('onboarding.step_3.button') }}</th>
-            <td>
-              <ItemButton :item-info="demoItem1" show-icon show-name btn-extra-style="max-width: 190px;" />
-            </td>
-          </tr>
-          <tr>
-            <th class="font-bold! w-16 text-center whitespace-nowrap">{{ t('onboarding.step_3.label') }}</th>
-            <td>
-              <ItemSpan :item-info="demoItem2" :img-size="14" span-max-width="180px" />
-            </td>
-          </tr>
-          <tr>
-            <th class="font-bold! w-16 text-center whitespace-nowrap">{{ t('onboarding.step_3.cell') }}</th>
-            <td>
-              <ItemCell :item-info="demoItem3" :amount="0" show-item-details item-span-max-width="160px" />
-            </td>
-          </tr>
-        </tbody>
-      </n-table>
-      <n-table v-else :single-line="false" class="text-center">
+    <div v-if="isMobile" class="rounded border border-primary/40 bg-primary/5 p-3">
+      <div class="font-bold text-app-sm text-text mb-2.5">
+        {{ t('onboarding.step_3.playground_tip') }}
+      </div>
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-2.5 rounded border border-border bg-bg p-2 min-w-0">
+          <span class="font-bold text-app-xs text-sub w-13 shrink-0 text-center">{{ t('onboarding.step_3.button') }}</span>
+          <div class="flex-1 min-w-0">
+            <ItemButton :item-info="demoItem1" show-icon show-name btn-extra-style="width: 100%;" />
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 rounded border border-border bg-bg p-2 min-w-0">
+          <span class="font-bold text-app-xs text-sub w-13 shrink-0 text-center">{{ t('onboarding.step_3.label') }}</span>
+          <div class="flex-1 min-w-0">
+            <ItemSpan :item-info="demoItem2" :img-size="16" />
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 rounded border border-border bg-bg p-2 min-w-0">
+          <span class="font-bold text-app-xs text-sub w-13 shrink-0 text-center">{{ t('onboarding.step_3.cell') }}</span>
+          <div class="flex-1 min-w-0">
+            <ItemCell :item-info="demoItem3" :amount="0" show-item-details />
+          </div>
+        </div>
+      </div>
+    </div>
+    <n-alert v-else type="success" :title="t('onboarding.step_3.playground_tip')">
+      <n-table :single-line="false" class="text-center">
         <thead>
           <tr>
             <th class="font-bold!">{{ t('onboarding.step_3.button') }}</th>

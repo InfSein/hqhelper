@@ -194,6 +194,12 @@ const getPlacementOrder = (preferred: SpotlightTourPlacement = 'auto'): Exclude<
  * 根据高亮区域、气泡尺寸与视口边界计算最佳弹出位置与箭头偏移，
  * 优先满足步骤声明的方位，空间不足时自动翻转并保证不溢出视口。
  */
+const getHeaderSafeTop = () => {
+  const headerEl = document.getElementById('app-layout-header')
+  const h = headerEl ? headerEl.getBoundingClientRect().height : 0
+  return Math.max(VIEWPORT_MARGIN, Math.ceil(h) + 8)
+}
+
 const computePopoverCoords = (
   box: HighlightBox | null,
   popWidth: number,
@@ -202,11 +208,12 @@ const computePopoverCoords = (
 ): PopoverCoords => {
   const vw = window.innerWidth
   const vh = window.innerHeight
+  const topMargin = getHeaderSafeTop()
 
   if (!box || box.width <= 0 || box.height <= 0) {
     return {
       left: clamp((vw - popWidth) / 2, VIEWPORT_MARGIN, vw - popWidth - VIEWPORT_MARGIN),
-      top: clamp((vh - popHeight) / 2, VIEWPORT_MARGIN, vh - popHeight - VIEWPORT_MARGIN),
+      top: clamp((vh - popHeight) / 2, topMargin, vh - popHeight - VIEWPORT_MARGIN),
       placement: 'center',
       arrowOffset: 0,
     }
@@ -218,7 +225,7 @@ const computePopoverCoords = (
   const boxBottom = box.y + box.height
 
   const spaceMap: Record<Exclude<ResolvedPlacement, 'center'>, number> = {
-    top: box.y - VIEWPORT_MARGIN - POPOVER_GAP,
+    top: box.y - topMargin - POPOVER_GAP,
     bottom: vh - boxBottom - VIEWPORT_MARGIN - POPOVER_GAP,
     left: box.x - VIEWPORT_MARGIN - POPOVER_GAP,
     right: vw - boxRight - VIEWPORT_MARGIN - POPOVER_GAP,
@@ -239,7 +246,7 @@ const computePopoverCoords = (
     // 四侧均不足以完整放下时，贴近视口底部居中显示，确保文字和按钮完全可操作
     return {
       left: clamp((vw - popWidth) / 2, VIEWPORT_MARGIN, vw - popWidth - VIEWPORT_MARGIN),
-      top: clamp(vh - popHeight - VIEWPORT_MARGIN - 8, VIEWPORT_MARGIN, vh - popHeight - VIEWPORT_MARGIN),
+      top: clamp(vh - popHeight - VIEWPORT_MARGIN - 8, topMargin, vh - popHeight - VIEWPORT_MARGIN),
       placement: 'center',
       arrowOffset: 0,
     }
@@ -247,14 +254,14 @@ const computePopoverCoords = (
 
   if (chosen === 'bottom') {
     const left = clamp(boxCenterX - popWidth / 2, VIEWPORT_MARGIN, vw - popWidth - VIEWPORT_MARGIN)
-    const top = clamp(boxBottom + POPOVER_GAP, VIEWPORT_MARGIN, vh - popHeight - VIEWPORT_MARGIN)
+    const top = clamp(boxBottom + POPOVER_GAP, topMargin, vh - popHeight - VIEWPORT_MARGIN)
     const arrowOffset = clamp(boxCenterX - left, ARROW_EDGE_PADDING, popWidth - ARROW_EDGE_PADDING)
     return { left, top, placement: 'bottom', arrowOffset }
   }
 
   if (chosen === 'top') {
     const left = clamp(boxCenterX - popWidth / 2, VIEWPORT_MARGIN, vw - popWidth - VIEWPORT_MARGIN)
-    const top = clamp(box.y - POPOVER_GAP - popHeight, VIEWPORT_MARGIN, vh - popHeight - VIEWPORT_MARGIN)
+    const top = clamp(box.y - POPOVER_GAP - popHeight, topMargin, vh - popHeight - VIEWPORT_MARGIN)
     const arrowOffset = clamp(boxCenterX - left, ARROW_EDGE_PADDING, popWidth - ARROW_EDGE_PADDING)
     return { left, top, placement: 'top', arrowOffset }
   }
@@ -379,6 +386,17 @@ const enterStep = async (index: number) => {
   isPreparing.value = false
   await nextTick()
   if (token !== transitionToken || !show.value) return
+
+  // 若目标元素位于可视区外（如移动端进入页面时），先同步滚入视口再测量坐标
+  const initialTarget = resolveTargetElement(step)
+  if (initialTarget) {
+    const rect = initialTarget.getBoundingClientRect()
+    const safeTop = getHeaderSafeTop()
+    const vh = window.innerHeight
+    if (rect.height > 0 && (rect.top < safeTop || rect.bottom > vh - 24)) {
+      initialTarget.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+    }
+  }
 
   showNativePopoverIfNeeded()
   updatePositionNow()

@@ -5,6 +5,7 @@ import PatchPanel from '@/views/main/components/PatchPanel.vue'
 import GearSelectionPanel from '@/views/main/components/GearSelectionPanel.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
+import { useResponsive } from '@/composables/useResponsive'
 import { useAppModals } from '@/composables/useAppModals'
 import { usePersistentWorkState } from '@/composables/usePersistentWorkState'
 import { XivJobRoleMap, type XivPatchVer } from '@/assets/data'
@@ -16,6 +17,7 @@ import { fixWorkState } from '@/types/workstate/hqworkbench'
 
 const store = useStore()
 const { t } = useLocale()
+const { isMobile } = useResponsive()
 const NAIVE_UI_MESSAGE = useMessage()
 const { calGearSelections } = useAppCore()
 const { joinItemsToWorkflow } = useAppModals()
@@ -23,6 +25,7 @@ const { joinItemsToWorkflow } = useAppModals()
 const workState = usePersistentWorkState('hqwb_cache_work_state', fixWorkState)
 
 const gearSelectionPanel = ref<InstanceType<typeof GearSelectionPanel>>()
+const statsAnchorRef = ref<HTMLElement>()
 
 const handleJobButtonDupliClick = () => {
   if (!store.userConfig.disable_jobbtn_doubleclick) {
@@ -38,6 +41,12 @@ const workflowItems = computed(() => {
   })
   return items
 })
+const totalSelectedGearCount = computed(() => {
+  return Object.values(workflowItems.value).reduce((sum, count) => sum + (count || 0), 0)
+})
+const handleScrollToStats = () => {
+  statsAnchorRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 const handleJoinWorkflow = () => {
   if (!Object.values(workflowItems.value).length) {
     NAIVE_UI_MESSAGE.error(t('workflow.join_in_workflow.message.no_armor')); return
@@ -77,7 +86,7 @@ const alkahests = computed(() => {
 </script>
 
 <template>
-  <div id="main-container">
+  <div id="main-container" :class="{ 'has-mobile-bottom-bar': isMobile && totalSelectedGearCount > 0 }">
     <n-grid cols="4" item-responsive :x-gap="10" :y-gap="10">
       <n-grid-item span="4">
         <PatchPanel
@@ -110,16 +119,33 @@ const alkahests = computed(() => {
         />
       </n-grid-item>
       <n-grid-item span="4 1340:2">
-        <StatisticsPanel
-          class="h-full"
-          :patch-selected="workState.patch"
-          :statistics="statistics"
-          :aethersand-gatherings="aethersands"
-          :alkahests="alkahests"
-          :gear-selections="workState.gears"
-        />
+        <div ref="statsAnchorRef" class="h-full">
+          <StatisticsPanel
+            class="h-full"
+            :patch-selected="workState.patch"
+            :statistics="statistics"
+            :aethersand-gatherings="aethersands"
+            :alkahests="alkahests"
+            :gear-selections="workState.gears"
+          />
+        </div>
       </n-grid-item>
     </n-grid>
+
+    <!-- 移动端吸底已选摘要条：消除选装备与看统计之间近 2000px 往返长滚动 -->
+    <div v-if="isMobile && totalSelectedGearCount > 0" class="mobile-sticky-bar flex items-center justify-between gap-2">
+      <div class="text-app-sm font-bold text-text truncate">
+        {{ t('mobile.selected_count', { count: totalSelectedGearCount }) }}
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <n-button size="small" secondary style="min-height: 36px;" @click="handleJoinWorkflow">
+          {{ t('workflow.text.join_in_workflow') }}
+        </n-button>
+        <n-button size="small" type="primary" style="min-height: 36px;" @click="handleScrollToStats">
+          {{ t('mobile.view_stats') }}
+        </n-button>
+      </div>
+    </div>
 
     <n-back-top />
   </div>

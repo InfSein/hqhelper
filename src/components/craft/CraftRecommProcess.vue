@@ -466,8 +466,40 @@ const isItemGatherableNow = (item: ItemInfo) => {
         align-items: center;
         margin-left: 1em;
         font-size: var(--app-font-size-xs);
+        color: var(--app-color-text-sub);
       }
     }
+  }
+}
+
+.app-mobile .wrapper .block .items {
+  margin: 6px 0 0 0;
+  gap: 8px;
+
+  > div {
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--app-color-border);
+    background-color: var(--app-color-background);
+  }
+
+  .item-container {
+    gap: 8px;
+    min-height: 32px;
+
+    :deep(.n-checkbox) {
+      padding: 6px;
+      margin: -6px 0 -6px -4px;
+    }
+  }
+
+  .gather-detail-time,
+  .gather-detail-recomm,
+  .gather-detail-position,
+  .buy-detail {
+    margin-left: 26px;
+    margin-top: 2px;
+    line-height: 1.4;
   }
 }
 </style>

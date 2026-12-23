@@ -206,9 +206,19 @@ const costAndBenefitDescriptions = computed(() => {
     <template #header>
       <i class="xiv square-4"></i>
       <span class="card-title__text">{{ t('statistics.view_statistics') }}</span>
-      <a class="card-title__extra" href="javascript:void(0);" @click="showStatement">{{ t('common.mquoted_view_statement') }}</a>
-      <a class="card-title__extra" href="javascript:void(0);" @click="handleDisplayImportExportModal">[{{ t('common.imexport') }}]</a>
+      <template v-if="!isMobile">
+        <a class="card-title__extra" href="javascript:void(0);" @click="showStatement">{{ t('common.mquoted_view_statement') }}</a>
+        <a class="card-title__extra" href="javascript:void(0);" @click="handleDisplayImportExportModal">[{{ t('common.imexport') }}]</a>
+      </template>
     </template>
+    <div v-if="isMobile" class="flex flex-wrap items-center gap-2 mb-2.5">
+      <n-button size="small" secondary style="min-height: 34px;" @click="showStatement">
+        {{ t('common.view_statement') }}
+      </n-button>
+      <n-button size="small" secondary style="min-height: 34px;" @click="handleDisplayImportExportModal">
+        {{ t('common.imexport') }}
+      </n-button>
+    </div>
     <div class="wrapper">
       <GroupBox
         id="reagents-group" class="group" title-max-width="200px"

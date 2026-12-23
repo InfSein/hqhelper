@@ -4,6 +4,7 @@
 // } from '@vicons/material'
 import ItemStatementTable from '@/components/item/ItemStatementTable.vue'
 import { useStore } from '@/store'
+import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'
 import { deepCopy } from '@/tools'
 import { getItemInfo } from '@/tools/item'
@@ -13,6 +14,7 @@ import type { ProStatementBlock } from '@/types/core'
 const appForceUpdate = inject<() => {}>('appForceUpdate') ?? (() => {})
 
 const store = useStore()
+const { t } = useLocale()
 const { isMobile } = useResponsive()
 
 const itemsPrepared = defineModel<{
@@ -36,14 +38,19 @@ interface CraftStatementsProProps {
 const props = defineProps<CraftStatementsProProps>()
 const emit = defineEmits(['loaded'])
 
+const getMobileBlockTabLabel = (block: ProStatementBlock) => {
+  if (block.preparedKey === 'craftTarget') return t('mobile.stmt_target')
+  if (block.preparedKey === 'materialsLv1') return t('mobile.stmt_semi')
+  if (block.preparedKey === 'materialsLvBase') return t('mobile.stmt_base')
+  return block.name
+}
+
 const updateSize = () => {
   if (cspWrapper.value?.offsetWidth) {
     const eachBlockWidth = (cspWrapper.value.offsetWidth - 20) / 3
     itemSpanMaxWidth.value = ((eachBlockWidth - 16) * 0.4 - 48) + 'px'
   } else if (isMobile.value) {
-    const width = props.insideModal
-      ? window.innerWidth * 0.98 - 280
-      : window.innerWidth - 300
+    const width = Math.max(120, Math.round(window.innerWidth * 0.44))
     itemSpanMaxWidth.value = width + 'px'
   } else {
     itemSpanMaxWidth.value = 'inherit'
@@ -178,12 +185,12 @@ defineExpose({
 </script>
 
 <template>
-  <n-tabs v-if="isMobile" type="line" animated>
+  <n-tabs v-if="isMobile" type="line" justify-content="space-evenly" animated>
     <n-tab-pane
       v-for="block in statementBlocks"
       :key="block.id"
       :name="block.id"
-      :tab="block.name"
+      :tab="getMobileBlockTabLabel(block)"
     >
       <div class="select-text">
         <ItemStatementTable

@@ -11,6 +11,7 @@ import ItemSubmissionReward from '@/components/item/ItemSubmissionReward.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import useConfig from '@/composables/useConfig'
+import { useResponsive } from '@/composables/useResponsive'
 import { ExpansionSpecialItems } from '@/constants/game'
 import { XivJobs, XivUnpackedCollectableSubmissions } from '@/assets/data'
 import { getItemInfo } from '@/tools/item'
@@ -18,6 +19,7 @@ import { type WorkState } from '@/types/workstate/cshelper'
 
 const store = useStore()
 const { t } = useLocale()
+const { isMobile } = useResponsive()
 const {
   uiLanguage,
   itemLanguage,
@@ -129,8 +131,24 @@ const handleJoinWorkflow = () => {
                     {{ t('cs_helper.action.target_scrip_amount') }}
                     <n-input-number
                       v-model:value="workState.target.greater.scrip"
+                      :size="isMobile ? 'large' : 'medium'"
+                      :button-placement="isMobile ? 'both' : 'right'"
+                      :step="isMobile ? 100 : 1"
                       :min="0" :max="9999999"
+                      class="mt-1"
                     />
+                    <div v-if="isMobile" class="flex flex-wrap gap-1.5 mt-1.5">
+                      <n-button
+                        v-for="delta in [100, 500, 1000, 4000]"
+                        :key="'g-delta-' + delta"
+                        size="small"
+                        secondary
+                        style="min-height: 32px;"
+                        @click="workState.target.greater.scrip = Math.min(9999999, (workState.target.greater.scrip || 0) + delta)"
+                      >
+                        +{{ delta }}
+                      </n-button>
+                    </div>
                   </div>
                   <div class="item">
                     <i class="xiv collectables"></i>
@@ -179,8 +197,24 @@ const handleJoinWorkflow = () => {
                     {{ t('cs_helper.action.target_scrip_amount') }}
                     <n-input-number
                       v-model:value="workState.target.lesser.scrip"
+                      :size="isMobile ? 'large' : 'medium'"
+                      :button-placement="isMobile ? 'both' : 'right'"
+                      :step="isMobile ? 100 : 1"
                       :min="0" :max="9999999"
+                      class="mt-1"
                     />
+                    <div v-if="isMobile" class="flex flex-wrap gap-1.5 mt-1.5">
+                      <n-button
+                        v-for="delta in [100, 500, 1000, 4000]"
+                        :key="'l-delta-' + delta"
+                        size="small"
+                        secondary
+                        style="min-height: 32px;"
+                        @click="workState.target.lesser.scrip = Math.min(9999999, (workState.target.lesser.scrip || 0) + delta)"
+                      >
+                        +{{ delta }}
+                      </n-button>
+                    </div>
                   </div>
                   <div class="item">
                     <i class="xiv collectables"></i>

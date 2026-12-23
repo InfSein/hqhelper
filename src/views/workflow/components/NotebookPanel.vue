@@ -2053,14 +2053,22 @@ defineExpose({
       </div>
     </div>
     <n-divider class="my-2!" />
-    <div class="w-full flex">
-      <div class="w-27 md:w-50 flex flex-col pr-1.5 md:pr-2 shrink-0" :style="{ height: menuHeight, borderRight: '1px solid var(--color-border)' }">
+    <div class="w-full flex" :class="isMobile ? 'flex-col gap-2' : ''">
+      <div
+        :class="isMobile
+          ? 'w-full flex flex-col gap-1.5 pb-1.5 border-b border-border'
+          : 'w-27 md:w-50 flex flex-col pr-1.5 md:pr-2 shrink-0'"
+        :style="isMobile ? undefined : { height: menuHeight, borderRight: '1px solid var(--color-border)' }"
+      >
         <n-tabs
           :value="selectedMenu"
           :disabled="isCustomListMode || isStarredMode || isUserCustomQueueMode"
           type="segment" animated
-          class="notebook-menu-tabs mb-2 transition-opacity"
-          :class="isCustomListMode || isStarredMode || isUserCustomQueueMode ? 'opacity-40' : ''"
+          class="notebook-menu-tabs transition-opacity"
+          :class="[
+            isMobile ? 'mb-0' : 'mb-2',
+            isCustomListMode || isStarredMode || isUserCustomQueueMode ? 'opacity-40' : '',
+          ]"
           @update:value="handleMenuTabUpdate"
         >
           <n-tab name="common">
@@ -2103,7 +2111,75 @@ defineExpose({
             </n-tooltip>
           </n-tab>
         </n-tabs>
-        <n-scrollbar trigger="none" class="flex-1">
+
+        <!-- 移动端：顶部单行横向滚动药丸条，消除 96-1... 截断并释放下方列表 100% 宽度 -->
+        <div v-if="isMobile" class="mobile-scroll-x gap-1.5 py-0.5">
+          <template v-if="isStarredMode">
+            <n-button size="small" tertiary type="primary" class="shrink-0">
+              {{ t('workflow.notebook_starred.title') }}
+            </n-button>
+          </template>
+          <template v-else-if="isCustomListMode">
+            <n-button
+              v-for="cl in customLists"
+              :key="'m-cl-' + cl.index"
+              size="small"
+              :type="selectedCustomListIndex === cl.index ? 'primary' : 'default'"
+              :secondary="selectedCustomListIndex === cl.index"
+              :tertiary="selectedCustomListIndex !== cl.index"
+              class="shrink-0"
+              @click="handleCustomListSelect(cl.index)"
+            >
+              {{ cl.name }}
+            </n-button>
+          </template>
+          <template v-else-if="isUserCustomQueueMode">
+            <n-button
+              v-for="cq in userCustomQueues"
+              :key="'m-cq-' + cq.index"
+              size="small"
+              :type="selectedUserCustomQueueIndex === cq.index ? 'primary' : 'default'"
+              :secondary="selectedUserCustomQueueIndex === cq.index"
+              :tertiary="selectedUserCustomQueueIndex !== cq.index"
+              class="shrink-0"
+              @click="handleUserCustomQueueSelect(cq.index)"
+            >
+              {{ cq.name }}
+            </n-button>
+          </template>
+          <template v-else-if="selectedMenu === 'special' && specialMenuTree.length">
+            <template v-for="node in specialMenuTree" :key="'m-sp-' + node.groupKey">
+              <n-button
+                v-for="child in node.children"
+                :key="'m-sp-c-' + child.menuId"
+                size="small"
+                :type="!isSearchMode && selectedContentGroup === child.menuId ? 'primary' : 'default'"
+                :secondary="!isSearchMode && selectedContentGroup === child.menuId"
+                :tertiary="isSearchMode || selectedContentGroup !== child.menuId"
+                class="shrink-0"
+                @click="handleContentGroupSelect(child.menuId)"
+              >
+                {{ node.children.length === 1 ? child.menu.name : `${node.groupLabel}·${child.subLabel}` }}
+              </n-button>
+            </template>
+          </template>
+          <template v-else>
+            <n-button
+              v-for="menu in Object.values(currMenus)"
+              :key="'m-menu-' + menu.id"
+              size="small"
+              :type="!isSearchMode && selectedContentGroup === `i_${menu.id}` ? 'primary' : 'default'"
+              :secondary="!isSearchMode && selectedContentGroup === `i_${menu.id}`"
+              :tertiary="isSearchMode || selectedContentGroup !== `i_${menu.id}`"
+              class="shrink-0"
+              @click="handleContentGroupSelect(`i_${menu.id}`)"
+            >
+              {{ menu.name }}
+            </n-button>
+          </template>
+        </div>
+
+        <n-scrollbar v-else trigger="none" class="flex-1">
           <div class="flex flex-col gap-0.5 pr-3">
             <template v-if="isStarredMode">
               <n-button
@@ -2293,7 +2369,11 @@ defineExpose({
           </div>
         </n-scrollbar>
       </div>
-      <div class="flex-1 pl-1.5 md:pl-2 flex min-w-0" :style="{ height: menuHeight }">
+      <div
+        class="flex-1 flex min-w-0"
+        :class="isMobile ? 'pl-0' : 'pl-1.5 md:pl-2'"
+        :style="isMobile ? { minHeight: '320px' } : { height: menuHeight }"
+      >
         <div class="flex-1 flex flex-col h-full min-w-0">
           <div class="flex items-center gap-1.5 md:gap-2 justify-between mb-2 pr-0 md:pr-3 shrink-0">
             <div class="flex-1 min-w-0 md:w-80 md:flex-none flex items-center gap-1">

@@ -25,6 +25,7 @@ import { compress, decompress } from 'xiv-cac-utils'
 import { useStore } from '@/store'
 import { useDialog } from '@/composables/useDialog'
 import { useLocale } from '@/composables/useLocale'
+import { useResponsive } from '@/composables/useResponsive'
 import useUiTools from '@/composables/useUiTools'
 import useMacroHelper from '@/views/macro-manage/composables/useMacroHelper'
 import { XivCraftActions, XivUnpackedItems } from '@/assets/data'
@@ -38,6 +39,7 @@ import {
 const store = useStore()
 const route = useRoute()
 const { t } = useLocale()
+const { isMobile } = useResponsive()
 const router = useRouter()
 const { renderIcon } = useUiTools()
 const NAIVE_UI_MESSAGE = useMessage()
@@ -45,6 +47,27 @@ const { confirmWarning } = useDialog()
 const {
   exportCraftMacroText, unarchiveMacroRow,
 } = useMacroHelper()
+
+const getMobileMacroTexts = (row: CraftMacroRow) => {
+  return exportCraftMacroText(row.craftActions)[`macros_${workState.value.macroItemLanguage}`]
+}
+const getMobileMacroStepSummary = (row: CraftMacroRow) => {
+  return t('common.step_and_sec', {
+    step_count: row.craftActions.length,
+    time_count: row.craftActions.reduce((total, action) => {
+      return total + (XivCraftActions[action.id]?.wait_time ?? 0)
+    }, 0),
+  })
+}
+const toggleMobileRowSelection = (rowId: number, checked: boolean) => {
+  if (checked) {
+    if (!checkedRowKeys.value.includes(rowId)) {
+      checkedRowKeys.value = [...checkedRowKeys.value, rowId]
+    }
+  } else {
+    checkedRowKeys.value = checkedRowKeys.value.filter(id => id !== rowId)
+  }
+}
 
 const workState = usePersistentWorkState('macromanage_cache_work_state', fixWorkState, { respectDisableFlag: false })
 const showModalCraftMacroEdit = ref(false)
@@ -720,7 +743,127 @@ const handleSettingButtonClick = () => {
             </template>
           </div>
         </div>
+        <!-- 移动端：卡片列表视图，避免 1020px 6 列桌面表格横向截断 -->
+        <div v-if="isMobile" class="flex flex-col gap-2.5">
+          <div
+            v-for="row in tableData"
+            :key="'m-macro-' + row.id"
+            class="mobile-macro-card"
+            :class="{ 'is-selected': checkedRowKeys.includes(row.id) }"
+            @click="selectMode ? toggleMobileRowSelection(row.id, !checkedRowKeys.includes(row.id)) : undefined"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 min-w-0 flex-1">
+                <n-checkbox
+                  v-if="selectMode"
+                  :checked="checkedRowKeys.includes(row.id)"
+                  class="mt-0.5 shrink-0"
+                  @update:checked="(val: boolean) => toggleMobileRowSelection(row.id, val)"
+                  @click.stop
+                />
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-app-base text-text wrap-break-word">
+                    #{{ row.id }} · {{ row.name || t('common.macro_with_index', row.id) }}
+                  </div>
+                  <div v-if="row.tags?.length" class="flex flex-wrap gap-1 mt-1">
+                    <n-tag
+                      v-for="(tag, tIdx) in row.tags"
+                      :key="tIdx"
+                      size="small"
+                      :bordered="false"
+                    >
+                      {{ tag }}
+                    </n-tag>
+                  </div>
+                  <div v-if="row.remark" class="text-app-xs text-sub mt-1 wrap-break-word">
+                    {{ row.remark }}
+                  </div>
+                </div>
+              </div>
+              <span class="text-app-xs text-sub shrink-0 whitespace-nowrap">
+                {{ getMobileMacroStepSummary(row) }}
+              </span>
+            </div>
+
+            <!-- 属性要求胶囊 -->
+            <div
+              v-if="row.requirements.craftsmanship || row.requirements.control || row.requirements.cp"
+              class="flex flex-wrap gap-1.5 mt-2"
+            >
+              <n-tag v-if="row.requirements.craftsmanship" size="small" type="info" :bordered="false">
+                {{ t('common.val_craftsmanship', row.requirements.craftsmanship) }}
+              </n-tag>
+              <n-tag v-if="row.requirements.control" size="small" type="info" :bordered="false">
+                {{ t('common.val_control', row.requirements.control) }}
+              </n-tag>
+              <n-tag v-if="row.requirements.cp" size="small" type="warning" :bordered="false">
+                {{ row.requirements.cp }}CP
+              </n-tag>
+            </div>
+
+            <!-- 关联物品 -->
+            <div v-if="row.relateItems?.length" class="flex flex-wrap gap-1.5 mt-2">
+              <template v-for="(relItem, rIdx) in row.relateItems" :key="rIdx">
+                <n-tag v-if="typeof relItem === 'string'" size="small">{{ relItem }}</n-tag>
+                <ItemSpan v-else :item-info="relItem" />
+              </template>
+            </div>
+
+            <!-- 快捷复制宏按钮 -->
+            <div v-if="!selectMode" class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-border">
+              <n-button
+                v-for="(macro, mIdx) in getMobileMacroTexts(row)"
+                :key="mIdx"
+                size="small"
+                secondary
+                type="primary"
+                style="min-height: 34px;"
+                @click.stop="handleCopyMacro(macro)"
+              >
+                {{ t('mobile.copy_macro') }} {{ mIdx + 1 }}
+              </n-button>
+              <div class="flex items-center gap-1 ml-auto">
+                <n-button
+                  quaternary
+                  size="small"
+                  style="min-width: 34px; min-height: 34px; padding: 0 8px;"
+                  :aria-label="t('common.edit')"
+                  @click.stop="handleEditRow(row)"
+                >
+                  <template #icon><n-icon :size="18"><EditNoteOutlined /></n-icon></template>
+                </n-button>
+                <n-button
+                  quaternary
+                  size="small"
+                  style="min-width: 34px; min-height: 34px; padding: 0 8px;"
+                  :aria-label="t('common.share')"
+                  @click.stop="handleShareRow(row)"
+                >
+                  <template #icon><n-icon :size="18"><ShareOutlined /></n-icon></template>
+                </n-button>
+                <n-button
+                  quaternary
+                  type="error"
+                  size="small"
+                  style="min-width: 34px; min-height: 34px; padding: 0 8px;"
+                  :aria-label="t('common.delete')"
+                  @click.stop="handleDeleteRow(row)"
+                >
+                  <template #icon><n-icon :size="18"><DeleteFilled /></n-icon></template>
+                </n-button>
+              </div>
+            </div>
+          </div>
+
+          <n-empty
+            v-if="!tableData.length"
+            class="py-8"
+            :description="workState.searchKeyword ? t('common.no_content_matched') : t('common.no_data')"
+          />
+        </div>
+
         <n-data-table
+          v-else
           bordered
           scroll-x="100%"
           :columns="tableColumns"
@@ -837,6 +980,19 @@ const handleSettingButtonClick = () => {
       flex-wrap: wrap;
       justify-content: end;
     }
+  }
+}
+
+.mobile-macro-card {
+  padding: 10px 12px;
+  border-radius: var(--n-border-radius, 6px);
+  border: 1px solid var(--app-color-border);
+  background-color: var(--app-color-background);
+  transition: border-color var(--app-duration-fast) var(--app-ease-out), background-color var(--app-duration-fast) var(--app-ease-out);
+
+  &.is-selected {
+    border-color: var(--app-color-primary);
+    background-color: color-mix(in srgb, var(--app-color-primary) 8%, var(--app-color-background));
   }
 }
 </style>

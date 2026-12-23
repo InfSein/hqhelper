@@ -1075,6 +1075,7 @@
     "map": "Map",
     "medicine": "Medicine",
     "message": {
+      "app_beta_tooltip": "Beta preview build; does not represent final quality.",
       "ask_continue": "Continue?",
       "cannot_open_same_modal": "Cannot reopen this popup",
       "changes_saved": "Saved",
@@ -2026,11 +2027,14 @@
       "ui_lang": "UI Language"
     },
     "step_3": {
+      "button": "Button",
+      "cell": "Cell",
       "desc": "In HqHelper, item buttons and spans provide powerful interactions:",
       "feature_hover_desc": "Hover over any item (or tap the item/info icon on mobile) to preview its crafting recipe, material sources, stats, and market prices.",
       "feature_hover_title": "Hover for Details",
       "feature_menu_desc": "Right-click any item (or long-press on mobile) to open the context menu: copy name, copy /isearch macro, add to workflow, and more.",
       "feature_menu_title": "Right-Click Context Menu",
+      "label": "Label",
       "name": "Features",
       "playground_tip": "👉 Try hovering over the items below, or right-click to test the context menu:",
       "title": "Interactive Features"
@@ -3027,5 +3031,22 @@
       "append_rate_limited": "Sending follow-ups too frequently, please wait {sec}s before retrying",
       "append_closed": "This feedback is already resolved or closed"
     }
+  },
+  "mobile": {
+    "quick_actions": "Quick Actions",
+    "more_actions": "More Actions",
+    "selected_count": "{count} selected",
+    "view_stats": "View Stats",
+    "back_to_select": "Back to Select",
+    "tab_notebook": "Notebook",
+    "tab_selected": "Selected",
+    "tab_analysis": "Analysis",
+    "stmt_target": "Targets",
+    "stmt_semi": "Pre-crafts",
+    "stmt_base": "Base Mats",
+    "copy_macro": "Copy Macro",
+    "clock_settings": "Clock Settings",
+    "search_placeholder": "Search name / ID / zone...",
+    "item_detail": "Item Details"
   }
 }

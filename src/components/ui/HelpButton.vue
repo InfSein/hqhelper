@@ -43,7 +43,9 @@ const popStyle = computed(() => props.popStyle ?? (isMobile.value ? 'max-width: 
 <template>
   <n-tooltip v-if="popType === 'tooltip'" :trigger="popTrigger" :placement="placement" :style="popStyle">
     <template #trigger>
-      <n-icon :component="icon" :size="size ?? 18" :color="color" style="display: flex;" />
+      <span class="help-btn-trigger">
+        <n-icon :component="icon" :size="size ?? 18" :color="color" style="display: flex;" />
+      </span>
     </template>
     <slot>
       <div class="descriptions">
@@ -53,7 +55,9 @@ const popStyle = computed(() => props.popStyle ?? (isMobile.value ? 'max-width: 
   </n-tooltip>
   <n-popover v-else-if="popType === 'popover'" :trigger="popTrigger" :placement="placement" :style="popStyle">
     <template #trigger>
-      <n-icon :component="icon" :size="size ?? 18" :color="color" style="display: flex;" />
+      <span class="help-btn-trigger">
+        <n-icon :component="icon" :size="size ?? 18" :color="color" style="display: flex;" />
+      </span>
     </template>
     <slot>
       <div class="descriptions">
@@ -64,4 +68,15 @@ const popStyle = computed(() => props.popStyle ?? (isMobile.value ? 'max-width: 
 </template>
 
 <style scoped>
+.help-btn-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.app-mobile .help-btn-trigger {
+  min-width: 32px;
+  min-height: 32px;
+  margin: -6px -4px;
+}
 </style>

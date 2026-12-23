@@ -18,6 +18,13 @@
   --app-duration-normal: 220ms;
   --app-duration-view: 320ms;
   --app-duration-view-rapid: 210ms;
+
+  /* 移动端安全区与布局变量 */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --app-header-height: 69px;
 }
 
 *,
@@ -28,8 +35,14 @@
   font-weight: normal;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
   transition:
     color 0.5s,
@@ -51,5 +64,25 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.theme-dark {
+  color-scheme: dark;
+}
+.theme-light {
+  color-scheme: light;
+}
+
+.app-mobile {
+  --app-header-height: 54px;
+}
+
+/* 触屏设备防止 iOS Safari 聚焦小于 16px 输入框时强制放大页面 */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']),
+  textarea,
+  select {
+    font-size: max(16px, var(--app-font-size));
+  }
 }
 

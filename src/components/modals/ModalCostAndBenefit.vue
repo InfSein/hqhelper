@@ -189,7 +189,7 @@ const handleShowItemPriceDetail = () => {
         <span class="title">
           {{ t('statistics.group.cost_and_benefit.title') }}
         </span>
-        <div class="card-title__actions">
+        <div v-if="!isMobile" class="card-title__actions">
           <a href="javascript:void(0);" @click="handleShowItemPriceDetail">[{{ t('item.price.detail_table.intro') }}]</a>
           <a href="javascript:void(0);" @click="toggleCustomPriceMode">
             [{{ customPriceMode ? t('cost_and_benefit.custom_price_off') : t('cost_and_benefit.custom_price_on') }}]
@@ -197,6 +197,21 @@ const handleShowItemPriceDetail = () => {
         </div>
       </div>
     </template>
+
+    <div v-if="isMobile" class="flex flex-wrap items-center gap-2 mb-2.5">
+      <n-button size="small" secondary style="min-height: 34px;" @click="handleShowItemPriceDetail">
+        {{ t('item.price.detail_table.intro') }}
+      </n-button>
+      <n-button
+        size="small"
+        secondary
+        :type="customPriceMode ? 'primary' : 'default'"
+        style="min-height: 34px;"
+        @click="toggleCustomPriceMode"
+      >
+        {{ customPriceMode ? t('cost_and_benefit.custom_price_off') : t('cost_and_benefit.custom_price_on') }}
+      </n-button>
+    </div>
 
     <n-tabs v-if="isMobile" type="segment" animated>
       <n-tab-pane

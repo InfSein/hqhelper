@@ -3057,5 +3057,22 @@
       "append_rate_limited": "回复过于频繁，请{sec}秒后再试",
       "append_closed": "该反馈已解决或已关闭，无法继续追加回复"
     }
+  },
+  "mobile": {
+    "quick_actions": "快捷操作",
+    "more_actions": "更多操作",
+    "selected_count": "已选 {count} 项",
+    "view_stats": "查看统计",
+    "back_to_select": "继续选配",
+    "tab_notebook": "制作笔记",
+    "tab_selected": "已选物品",
+    "tab_analysis": "分析流程",
+    "stmt_target": "制作目标",
+    "stmt_semi": "半成品",
+    "stmt_base": "基础素材",
+    "copy_macro": "复制宏",
+    "clock_settings": "时钟配置",
+    "search_placeholder": "搜索名称 / ID / 地图...",
+    "item_detail": "物品详情"
   }
 }

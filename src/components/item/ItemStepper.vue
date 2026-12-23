@@ -16,18 +16,22 @@ defineProps({
 </script>
 
 <template>
-  <div class="grid gap-x-2.5 gap-y-1.25 grid-cols-[minmax(0,4fr)_minmax(0,3fr)] md:grid-cols-[minmax(0,8fr)_minmax(0,6fr)]">
+  <div
+    class="grid gap-x-2 gap-y-1.5 items-center"
+    :class="isMobile ? 'grid-cols-[minmax(0,1fr)_132px]' : 'grid-cols-[minmax(0,8fr)_minmax(0,6fr)]'"
+  >
     <ItemButton
       class="w-full"
       :item-info="itemInfo"
       show-icon show-name
-      :btn-height="30"
+      :btn-height="isMobile ? 36 : 30"
       pop-use-custom-width
       :pop-custom-width="isMobile ? 300 : undefined"
     />
     <Stepper
       class="item-stepper"
       v-model:value="value"
+      :input-style="isMobile ? 'width: 48px;' : ''"
     />
   </div>
 </template>

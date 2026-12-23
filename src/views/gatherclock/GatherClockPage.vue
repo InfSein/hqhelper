@@ -52,6 +52,13 @@ const subscribedIdSet = computed(() => new Set(subscribedItems.value))
 
 const showSearchOverlay = ref(false)
 const highlightItemId = ref<number | null>(null)
+const filterCardRef = ref<{ setFolded: (folded: boolean) => void } | null>(null)
+
+onMounted(() => {
+  if (isMobile.value && store.userConfig.cache_ui_fold?.['gatherclock-filter'] === undefined) {
+    filterCardRef.value?.setFolded(true)
+  }
+})
 
 
 const limitedGatheringsMap = computed(() => {
@@ -687,7 +694,7 @@ const handleShowAlarmMacroExportModal = () => {
       :page-name="t('common.appfunc.gather_clock')"
       :page-icon="AccessAlarmsOutlined"
     />
-    <FoldableCard card-key="gatherclock-filter">
+    <FoldableCard ref="filterCardRef" card-key="gatherclock-filter">
       <template #header>
         <i class="xiv sync-invert"></i>	
         <span class="card-title__text">{{ t('gather_clock.preference.title') }}</span>
@@ -750,14 +757,22 @@ const handleShowAlarmMacroExportModal = () => {
         </n-form>
       </div>
     </FoldableCard>
-    <n-card embedded :bordered="false" :class="store.userConfig.custom_background ? 'glasscard' : ''" :content-style="isVerticalOverlay ? 'padding: 1em 0.5em;' : undefined">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="title-actions">
+    <n-card
+      embedded
+      :bordered="false"
+      :size="isMobile ? 'small' : 'medium'"
+      :class="store.userConfig.custom_background ? 'glasscard' : ''"
+      :content-style="isVerticalOverlay ? 'padding: 1em 0.5em;' : undefined"
+    >
+      <div class="flex items-center justify-between gap-2" :class="isMobile ? 'flex-nowrap' : 'flex-wrap'">
+        <div :class="isMobile ? 'mobile-scroll-x flex-1 min-w-0 gap-1.5 py-0.5' : 'title-actions'">
           <n-button
             v-for="patch in gatherData"
             :key="patch.key"
             :type="workState.patch === patch.key ? 'primary' : undefined"
-            :size="isVerticalOverlay ? 'tiny' : undefined"
+            :size="isVerticalOverlay ? 'tiny' : (isMobile ? 'small' : undefined)"
+            :class="isMobile ? 'shrink-0' : ''"
+            :style="isMobile ? 'min-height: 36px;' : undefined"
             @click="workState.patch = patch.key"
           >
             <div class="tab-title">
@@ -779,13 +794,14 @@ const handleShowAlarmMacroExportModal = () => {
         </div>
         <div class="shrink-0">
           <n-button
-            :size="isVerticalOverlay ? 'tiny' : undefined"
+            :size="isVerticalOverlay ? 'tiny' : (isMobile ? 'small' : undefined)"
+            :style="isMobile ? 'min-height: 36px; min-width: 36px;' : undefined"
             @click="showSearchOverlay = true"
           >
             <template #icon>
               <n-icon><SearchRound /></n-icon>
             </template>
-            <span>{{ t('common.search') }}</span>
+            <span v-if="!isMobile">{{ t('common.search') }}</span>
           </n-button>
         </div>
       </div>

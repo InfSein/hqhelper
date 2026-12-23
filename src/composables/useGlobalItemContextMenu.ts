@@ -37,6 +37,10 @@ export const copyItemContent = async (
   copyNotifier?.(!error, successMessage)
 }
 
+let suppressClickUntil = 0
+
+export const shouldSuppressItemClick = () => Date.now() < suppressClickUntil
+
 export const openGlobalItemContextMenu = (
   x: number,
   y: number,
@@ -100,19 +104,32 @@ export function useItemContextMenuTrigger(
   }
 
   let touchTimer: ReturnType<typeof setTimeout> | undefined
+  let touchStartX = 0
+  let touchStartY = 0
+  const LONG_PRESS_MOVE_TOLERANCE = 10
+
   const handleTouchStart = (e: TouchEvent) => {
+    const touch = e.touches?.[0]
+    if (!touch) return
+    touchStartX = touch.clientX
+    touchStartY = touch.clientY
+    clearTimeout(touchTimer)
     touchTimer = setTimeout(() => {
-      const touch = e.touches?.[0]
-      if (touch) {
-        openGlobalItemContextMenu(touch.clientX, touch.clientY, getItem(), buildPayload())
-      } else {
-        console.error('[useItemContextMenuTrigger] No touches found in touchstart event:', e)
+      suppressClickUntil = Date.now() + 450
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(12)
       }
+      openGlobalItemContextMenu(touchStartX, touchStartY, getItem(), buildPayload())
     }, 500)
   }
-  const handleTouchMove = () => {
-    clearTimeout(touchTimer)
-    touchTimer = undefined
+  const handleTouchMove = (e: TouchEvent) => {
+    if (!touchTimer) return
+    const touch = e.touches?.[0]
+    if (!touch) return
+    if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > LONG_PRESS_MOVE_TOLERANCE) {
+      clearTimeout(touchTimer)
+      touchTimer = undefined
+    }
   }
   const handleTouchEnd = () => {
     clearTimeout(touchTimer)

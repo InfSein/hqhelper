@@ -75,10 +75,67 @@
   }
 }
 
+/* 移动端禁用悬停宽度展开，增大触控热区 */
+.app-mobile .app-extra-header {
+  gap: 4px;
+
+  .square-action {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 6px;
+
+    .unshow-text {
+      display: none;
+    }
+  }
+  .square-action:hover {
+    width: 34px;
+  }
+}
+
 .app-modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.app-mobile .app-modal-footer {
+  padding-bottom: var(--safe-bottom);
+}
+
+/* 移动端横向滚动容器（隐藏滚动条并保留顺滑惯性滑动） */
+.mobile-scroll-x {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.mobile-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* 移动端通用吸底悬浮栏（工作台/工具页摘要条、工作流底部 Tab 栏） */
+.mobile-sticky-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  background-color: color-mix(in srgb, var(--app-color-background-modal) 94%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid var(--app-color-border);
+  padding: 8px 12px calc(8px + var(--safe-bottom));
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
+}
+
+.touch-callout-none {
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 .glasscard {

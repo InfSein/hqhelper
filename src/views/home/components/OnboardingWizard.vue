@@ -89,8 +89,8 @@ const handleFinish = () => {
 
       <!-- Action Footer (Steps 2..4) -->
       <template #action>
-        <div class="flex items-center justify-between" :class="currentStep > 1 ? '' : 'hidden md:flex md:opacity-0 pointer-events-none'">
-          <n-button quaternary @click="handlePrev">
+        <div class="flex items-center justify-between gap-2" :class="currentStep > 1 ? '' : 'hidden md:flex md:opacity-0 pointer-events-none'">
+          <n-button quaternary :size="isMobile ? 'large' : 'medium'" @click="handlePrev">
             <template #icon>
               <n-icon><ArrowBackOutlined /></n-icon>
             </template>
@@ -100,6 +100,7 @@ const handleFinish = () => {
           <n-button
             v-if="currentStep < totalSteps"
             type="primary"
+            :size="isMobile ? 'large' : 'medium'"
             class="px-6 font-bold"
             @click="handleNext"
           >
@@ -112,6 +113,7 @@ const handleFinish = () => {
           <n-button
             v-else
             type="primary"
+            :size="isMobile ? 'large' : 'medium'"
             class="px-6 font-bold"
             @click="handleFinish"
           >

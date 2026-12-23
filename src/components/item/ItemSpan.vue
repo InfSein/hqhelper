@@ -86,6 +86,40 @@ const handleItemIconClick = async () => {
 <template>
   <div class="flex items-center gap-0.75 min-w-0 max-w-full" :style="containerStyle">
     <div v-if="!itemInfo?.valid" class="item-text-container">未知物品({{itemInfo?.id}})</div>
+    <template v-else-if="isMobile && !hidePopIcon">
+      <ItemPop
+        :item-info="itemInfo"
+        :container-id="containerId"
+        :pop-trigger="popTrigger"
+      >
+        <div
+          class="flex items-center gap-1 min-w-0 max-w-full cursor-pointer touch-callout-none mobile-item-span-trigger"
+          @contextmenu="handleContextMenu"
+          @touchstart.passive="handleTouchStart"
+          @touchmove.passive="handleTouchMove"
+          @touchend.passive="handleTouchEnd"
+        >
+          <XivFARImage
+            v-if="!hideIcon"
+            class="select-none shrink-0"
+            :size="imgSize ?? 14"
+            :src="itemInfo"
+            :lazy="iconLazy"
+          />
+          <div class="item-text-container flex items-center min-w-0">
+            <span v-if="!hideName" class="item-name min-w-0 truncate">
+              {{ itemName }}
+            </span>
+            <span v-if="showAmount" class="item-amount shrink-0 whitespace-nowrap" :class="{ 'ml-1': !hideName }">
+              x{{ itemAmount }}
+            </span>
+          </div>
+          <n-icon class="shrink-0" size="14" color="var(--app-color-info)">
+            <InfoOutlined />
+          </n-icon>
+        </div>
+      </ItemPop>
+    </template>
     <template v-else>
       <XivFARImage
         v-if="!hideIcon"
@@ -109,8 +143,9 @@ const handleItemIconClick = async () => {
         pop-use-custom-width
         :pop-custom-width="275"
         :pop-trigger="popTrigger"
+        :container-id="containerId"
       >
-        <n-icon class="cursor-pointer shrink-0" size="14" color="#3b7fef"
+        <n-icon class="cursor-pointer shrink-0" size="14" color="var(--app-color-info)"
           @contextmenu="handleContextMenu"
           @touchstart.passive="handleTouchStart"
           @touchmove.passive="handleTouchMove"
@@ -128,5 +163,8 @@ const handleItemIconClick = async () => {
 .item-text-container {
   overflow: hidden;
   white-space: nowrap;
+}
+.mobile-item-span-trigger {
+  min-height: 28px;
 }
 </style>

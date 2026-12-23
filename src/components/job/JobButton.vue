@@ -54,7 +54,7 @@ interface JobButtonProps {
 const props = defineProps<JobButtonProps>()
 const emit = defineEmits(['on-btn-clicked'])
 
-const btnSize = props.imgSize + 5
+const btnSize = computed(() => props.imgSize + (isMobile.value ? 8 : 5))
 const roleInfo = computed(() => {
   let result : XivRole | undefined
   Object.values(XivRoles).forEach(role => {

@@ -734,8 +734,25 @@ const scheduleWorkflowTourLaunch = () => {
   }, 260)
 }
 
+const mobileActiveTab = ref<"notebook" | "items" | "analysis">('notebook')
+const mobileSelectedItemCount = computed(() => Object.keys(currentWorkflow.value.targetItems || {}).length)
+const handleMobileTabChange = (tab: "notebook" | "items" | "analysis") => {
+  mobileActiveTab.value = tab
+  const mainScroll = document.querySelector('#main-content .n-layout-scroll-container') as HTMLElement | null
+  if (mainScroll) {
+    mainScroll.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }
+}
+
 const handleWorkflowTourStepChange = (stepKey: string) => {
   activeTourStepKey.value = stepKey
+  if (isMobile.value) {
+    if (stepKey === 'notebook' || stepKey === 'notebook-search') {
+      mobileActiveTab.value = 'notebook'
+    } else if (stepKey.startsWith('analysis-')) {
+      mobileActiveTab.value = 'analysis'
+    }
+  }
 }
 
 const handleWorkflowTourFinish = () => {
@@ -777,23 +794,33 @@ watch(
 </script>
 
 <template>
-  <div id="main-container" class="wrapper" :class="isStackedLayout ? 'is-stacked' : 'is-slider'">
+  <div
+    id="main-container"
+    class="wrapper"
+    :class="[
+      isStackedLayout ? 'is-stacked' : 'is-slider',
+      isMobile ? 'has-mobile-bottom-bar' : '',
+    ]"
+  >
     <n-card
       embedded
       :bordered="false"
+      :size="isMobile ? 'small' : 'medium'"
       class="header-block"
       :class="store.userConfig.custom_background ? 'glasscard' : ''"
       data-tour="workflow-switcher"
     >
       <div class="block" ref="headerBlock">
         <div class="action">
-          <p><i class="xiv sync-invert"></i> {{ t('workflow.text.switch_workflows') }}</p>
-          <div class="flex flex-wrap gap-1">
+          <p v-if="!isMobile"><i class="xiv sync-invert"></i> {{ t('workflow.text.switch_workflows') }}</p>
+          <div :class="isMobile ? 'mobile-scroll-x w-full items-center gap-1.5 py-0.5' : 'flex flex-wrap gap-1'">
             <n-button
               v-for="(flow, flowIndex) in workState.workflows"
               :key="flowIndex"
-              size="tiny"
+              :size="isMobile ? 'small' : 'tiny'"
               :type="flowIndex === workState.currentWorkflow ? 'primary' : 'default'"
+              class="shrink-0"
+              :style="isMobile ? 'min-height: 34px;' : undefined"
               @click="handleSwitchWorkflow(flowIndex)"
               @contextmenu="handleWorkflowContextMenu($event, flowIndex)"
               @touchstart.passive="handleWorkflowTouchStart($event, flowIndex)"
@@ -804,18 +831,22 @@ watch(
               {{ getWorkflowDisplayName(flow, flowIndex) }}
             </n-button>
             <TooltipButton
-              size="tiny"
+              :size="isMobile ? 'small' : 'tiny'"
               square
+              class="shrink-0"
+              :style="isMobile ? 'min-width: 34px; min-height: 34px;' : undefined"
               :icon="AddSharp"
               :icon-size="16"
               :tip="t('workflow.text.add_a_workflow')"
               @click="handleAddWorkflow"
             />
             <TooltipButton
-              size="tiny"
+              :size="isMobile ? 'small' : 'tiny'"
               square
+              class="shrink-0"
+              :style="isMobile ? 'min-width: 34px; min-height: 34px;' : undefined"
               :icon="SettingsSharp"
-              :icon-size="14"
+              :icon-size="isMobile ? 16 : 14"
               :tip="t('workflow.text.manage_existed_workflows')"
               @click="handleManageWorkflows"
             />
@@ -845,6 +876,7 @@ watch(
         :style="sliderStyle"
       >
         <NotebookPanel
+          v-show="!isMobile || mobileActiveTab === 'notebook'"
           ref="notebookPanelRef"
           v-model:selected-job="workState.selectedJob"
           v-model:selected-menu="workState.selectedMenu"
@@ -856,30 +888,46 @@ watch(
           @add-item="handleAddNotebookItem"
         />
         <FoldableCard
+          v-show="!isMobile || mobileActiveTab === 'items'"
           card-key="workflow-content-items"
           class="items-wrapper block-b"
+          :unfoldable="isMobile"
           :fold-direction="isStackedLayout ? 'vertical' : 'horizontal'"
           @on-card-fold-status-changed="handleSelectCardFoldStatusChanged"
         >
           <template #header>
             <i class="xiv square-1"></i>
             <span class="card-title__text">{{ t('common.select_item2') }}</span>
-            <ImportItemListPop>
-              <a v-show="!selectCardFolded" class="text-app-sm ml-1 px-0.5 py-px" href="javascript:void(0);">
-                [{{ t('common.import') }}]
-              </a>
-            </ImportItemListPop>
-            <ShareWorkflowPop :items="currentWorkflow.targetItems">
-              <a
-                v-show="!selectCardFolded"
-                class="text-app-sm px-0.5 py-px"
-                href="javascript:void(0);"
-              >
-                [{{ t('common.share') }}]
-              </a>
-            </ShareWorkflowPop>
+            <template v-if="!isMobile">
+              <ImportItemListPop>
+                <a v-show="!selectCardFolded" class="text-app-sm ml-1 px-0.5 py-px" href="javascript:void(0);">
+                  [{{ t('common.import') }}]
+                </a>
+              </ImportItemListPop>
+              <ShareWorkflowPop :items="currentWorkflow.targetItems">
+                <a
+                  v-show="!selectCardFolded"
+                  class="text-app-sm px-0.5 py-px"
+                  href="javascript:void(0);"
+                >
+                  [{{ t('common.share') }}]
+                </a>
+              </ShareWorkflowPop>
+            </template>
           </template>
           <div class="block items-block">
+            <div v-if="isMobile" class="flex items-center gap-2 mb-1">
+              <ImportItemListPop>
+                <n-button size="small" secondary class="flex-1" style="min-height: 36px;">
+                  {{ t('common.import') }}
+                </n-button>
+              </ImportItemListPop>
+              <ShareWorkflowPop :items="currentWorkflow.targetItems">
+                <n-button size="small" secondary class="flex-1" style="min-height: 36px;">
+                  {{ t('common.share') }}
+                </n-button>
+              </ShareWorkflowPop>
+            </div>
             <div class="top-actions">
               <n-input-group>
                 <n-input-group-label>{{ t('common.add_item') }}</n-input-group-label>
@@ -907,46 +955,79 @@ watch(
           </div>
         </FoldableCard>
         <FoldableCard
+          v-show="!isMobile || mobileActiveTab === 'analysis'"
           ref="statisticsCardRef"
           card-key="workflow-content-statistics"
           class="statistics-wrapper block-c"
-          :unfoldable="!isStackedLayout"
+          :unfoldable="!isStackedLayout || isMobile"
           :style="blockCStyle"
         >
           <template #header>
             <i class="xiv square-2"></i>
             <span class="card-title__text">{{ t('common.view_analysis') }}</span>
-            <a
-              class="card-title__extra"
-              href="javascript:void(0);"
-              :disabled="updatingPrice"
-              :style="updatingPrice ? 'cursor: not-allowed; color: gray;' : 'cursor: pointer;'"
-              @click="handleAnalysisItemPrices"
-            >
-              [{{ updatingPrice ? t('common.loading') : t('statistics.group.cost_and_benefit.title') }}]
-            </a>
-            <a
-              v-show="showStatementSyncButton"
-              class="card-title__extra"
-              href="javascript:void(0);"
-              style="cursor: pointer;"
-              :title="t('workflow.tooltip.set_prepared_by_inventory')"
-              @click="handleSetStatementPreparedByInventory"
-            >
-              [{{ t('workflow.text.sync_from_inventory') }}]
-            </a>
-            <a
-              v-show="showStatementRevSyncButton"
-              class="card-title__extra"
-              href="javascript:void(0);"
-              style="cursor: pointer;"
-              :title="t('workflow.tooltip.set_inventory_by_prepared')"
-              @click="setInventoryByStatementPrepared"
-            >
-              [{{ t('workflow.text.sync_to_inventory') }}]
-            </a>
+            <template v-if="!isMobile">
+              <a
+                class="card-title__extra"
+                href="javascript:void(0);"
+                :disabled="updatingPrice"
+                :style="updatingPrice ? 'cursor: not-allowed; color: gray;' : 'cursor: pointer;'"
+                @click="handleAnalysisItemPrices"
+              >
+                [{{ updatingPrice ? t('common.loading') : t('statistics.group.cost_and_benefit.title') }}]
+              </a>
+              <a
+                v-show="showStatementSyncButton"
+                class="card-title__extra"
+                href="javascript:void(0);"
+                style="cursor: pointer;"
+                :title="t('workflow.tooltip.set_prepared_by_inventory')"
+                @click="handleSetStatementPreparedByInventory"
+              >
+                [{{ t('workflow.text.sync_from_inventory') }}]
+              </a>
+              <a
+                v-show="showStatementRevSyncButton"
+                class="card-title__extra"
+                href="javascript:void(0);"
+                style="cursor: pointer;"
+                :title="t('workflow.tooltip.set_inventory_by_prepared')"
+                @click="setInventoryByStatementPrepared"
+              >
+                [{{ t('workflow.text.sync_to_inventory') }}]
+              </a>
+            </template>
           </template>
           <div class="block">
+            <div v-if="isMobile" class="flex flex-wrap items-center gap-1.5 mb-2">
+              <n-button
+                size="small"
+                secondary
+                type="primary"
+                :loading="updatingPrice"
+                style="min-height: 34px;"
+                @click="handleAnalysisItemPrices"
+              >
+                {{ updatingPrice ? t('common.loading') : t('statistics.group.cost_and_benefit.title') }}
+              </n-button>
+              <n-button
+                v-show="showStatementSyncButton"
+                size="small"
+                secondary
+                style="min-height: 34px;"
+                @click="handleSetStatementPreparedByInventory"
+              >
+                {{ t('workflow.text.sync_from_inventory') }}
+              </n-button>
+              <n-button
+                v-show="showStatementRevSyncButton"
+                size="small"
+                secondary
+                style="min-height: 34px;"
+                @click="setInventoryByStatementPrepared"
+              >
+                {{ t('workflow.text.sync_to_inventory') }}
+              </n-button>
+            </div>
             <n-tabs v-model:value="selectedAnaTab" type="segment" animated class="h-full">
               <n-tab-pane name="statistics">
                 <template #tab>
@@ -1132,6 +1213,39 @@ watch(
       @skip="handleWorkflowTourFinish"
     />
 
+    <!-- 移动端底部固定 3-Tab 视图切换栏 -->
+    <div v-if="isMobile" class="mobile-sticky-bar mobile-workflow-tabbar">
+      <button
+        type="button"
+        class="mobile-workflow-tab-btn"
+        :class="{ 'is-active': mobileActiveTab === 'notebook' }"
+        @click="handleMobileTabChange('notebook')"
+      >
+        <n-icon :size="20"><EditNoteOutlined /></n-icon>
+        <span class="text-app-xs">{{ t('mobile.tab_notebook') }}</span>
+      </button>
+      <button
+        type="button"
+        class="mobile-workflow-tab-btn"
+        :class="{ 'is-active': mobileActiveTab === 'items' }"
+        @click="handleMobileTabChange('items')"
+      >
+        <n-badge :value="mobileSelectedItemCount" :max="99" :show="mobileSelectedItemCount > 0" :offset="[6, -2]">
+          <n-icon :size="20"><TableViewOutlined /></n-icon>
+        </n-badge>
+        <span class="text-app-xs">{{ t('mobile.tab_selected') }}</span>
+      </button>
+      <button
+        type="button"
+        class="mobile-workflow-tab-btn"
+        :class="{ 'is-active': mobileActiveTab === 'analysis' }"
+        @click="handleMobileTabChange('analysis')"
+      >
+        <n-icon :size="20"><QueryStatsFilled /></n-icon>
+        <span class="text-app-xs">{{ t('mobile.tab_analysis') }}</span>
+      </button>
+    </div>
+
     <n-back-top />
   </div>
 </template>
@@ -1309,6 +1423,37 @@ watch(
     .view-switch-btn--right.is-visible:hover .view-switch-icon {
       transform: none;
       transition: none;
+    }
+  }
+}
+
+.mobile-workflow-tabbar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.mobile-workflow-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-color-text-sub);
+  cursor: pointer;
+  transition: background-color var(--app-duration-fast) var(--app-ease-out), color var(--app-duration-fast) var(--app-ease-out);
+
+  &.is-active {
+    color: var(--app-color-primary);
+    background-color: color-mix(in srgb, var(--app-color-primary) 12%, transparent);
+
+    span {
+      font-weight: 700;
     }
   }
 }

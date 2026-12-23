@@ -88,6 +88,7 @@ const warnings = computed(() => {
         v-if="settingItem.type === 'radio-group'"
         v-model:value="formData[settingItem.key]"
         :name="settingItem.key"
+        :class="isMobile ? 'mobile-radio-wrap' : ''"
       >
         <n-radio-button
           v-for="(option, index) in settingItem.options"
@@ -103,7 +104,7 @@ const warnings = computed(() => {
         :multiple="settingItem.multiple"
         :options="settingItem.options"
         :render-option="optionsRenderer"
-        :style="{ width: isMobile ? '75%' : '60%' }"
+        :style="{ width: isMobile ? '100%' : '60%' }"
         :placeholder="settingItem.placeholder"
       />
       <n-cascader
@@ -114,14 +115,14 @@ const warnings = computed(() => {
         check-strategy="child"
         show-path
         filterable
-        :style="{ width: isMobile ? '85%' : '70%' }"
+        :style="{ width: isMobile ? '100%' : '70%' }"
         :placeholder="settingItem.placeholder"
       />
       <n-input
         v-if="settingItem.type === 'string'"
         v-model:value="formData[settingItem.key]"
         type="text"
-        :style="{ width: isMobile ? '85%' : '70%' }"
+        :style="{ width: isMobile ? '100%' : '70%' }"
         :placeholder="settingItem.placeholder"
       />
       <n-input
@@ -129,7 +130,7 @@ const warnings = computed(() => {
         v-model:value="formData[settingItem.key]"
         type="password"
         show-password-on="click"
-        :style="{ width: isMobile ? '85%' : '70%' }"
+        :style="{ width: isMobile ? '100%' : '70%' }"
         :placeholder="settingItem.placeholder"
       />
       <n-input-number
@@ -137,7 +138,7 @@ const warnings = computed(() => {
         v-model:value="formData[settingItem.key]"
         :min="settingItem.min"
         :max="settingItem.max"
-        :style="{ width: isMobile ? '85%' : '70%' }"
+        :style="{ width: isMobile ? '100%' : '70%' }"
         :placeholder="settingItem.placeholder"
       />
       <n-button
@@ -157,7 +158,7 @@ const warnings = computed(() => {
         v-model:selectedImage="formData[settingItem.key]"
         :images="settingItem.options"
         :customable="settingItem.custom"
-        style="max-width: 90%;"
+        :style="{ maxWidth: isMobile ? '100%' : '90%' }"
       />
     </div>
   </div>
@@ -166,5 +167,18 @@ const warnings = computed(() => {
 <style scoped>
 :deep(.n-collapse-item__content-inner) {
   padding-top: 0 !important;
+}
+.mobile-radio-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto !important;
+  gap: 6px 4px;
+}
+.mobile-radio-wrap :deep(.n-radio-group__splitor) {
+  display: none;
+}
+.mobile-radio-wrap :deep(.n-radio-button) {
+  border-radius: var(--n-button-border-radius) !important;
+  border: 1px solid var(--n-button-border-color) !important;
 }
 </style>

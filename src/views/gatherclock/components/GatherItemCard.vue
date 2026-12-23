@@ -311,6 +311,17 @@ const handleStarButtonClick = (item: ItemInfo) => {
 @media screen and (max-width: 767px) {
   .item-card {
     width: 100%;
+
+    .title {
+      gap: 6px;
+
+      .btn-alarm,
+      .btn-star {
+        min-width: 38px;
+        min-height: 38px;
+        padding: 0;
+      }
+    }
   }
 }
 </style>

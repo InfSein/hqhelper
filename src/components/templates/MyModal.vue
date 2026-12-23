@@ -4,8 +4,10 @@ import {
   SettingsSharp,
 } from '@vicons/material'
 import { useLocale } from '@/composables/useLocale'
+import { useResponsive } from '@/composables/useResponsive'
 
 const { t } = useLocale()
+const { isMobile } = useResponsive()
 
 const showModal = defineModel<boolean>('show', { required: true })
 interface MyModalProps {
@@ -53,28 +55,38 @@ watch(showModal, async (newVal, oldVal) => {
 })
 
 const containerStyle = computed(() => {
-  let builtStyle = [
-    'max-width: ' + (props.maxWidth ?? '600px'),
-    'height: ' + (props.height ?? 'auto')
-  ].join('; ')
+  const styles = isMobile.value
+    ? [
+        'width: calc(100vw - 16px)',
+        'max-width: ' + (props.maxWidth ?? '600px'),
+        'height: auto',
+        'max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom))',
+      ]
+    : [
+        'width: 98%',
+        'max-width: ' + (props.maxWidth ?? '600px'),
+        'height: ' + (props.height ?? 'auto'),
+      ]
   if (props.extraStyle) {
-    builtStyle += '; ' + props.extraStyle
+    styles.push(props.extraStyle)
   }
-  return builtStyle
+  return styles.join('; ')
 })
 const headerStyle = computed(() => {
+  if (isMobile.value) return ''
   return [
     props.headerPadding ? `padding: ${props.headerPadding}` : ''
   ].join('; ')
 })
 const contentStyle = computed(() => {
-  let builtStyle = [
-    props.contentPadding ? `padding: ${props.contentPadding}` : ''
-  ].join('; ')
-  if (props.contentExtraStyle) {
-    builtStyle += '; ' + props.contentExtraStyle
+  const styles: string[] = []
+  if (!isMobile.value && props.contentPadding) {
+    styles.push(`padding: ${props.contentPadding}`)
   }
-  return builtStyle
+  if (props.contentExtraStyle) {
+    styles.push(props.contentExtraStyle)
+  }
+  return styles.join('; ')
 })
 
 const handleShowFuncPreference = () => {
@@ -85,9 +97,9 @@ const handleShowFuncPreference = () => {
 <template>
   <n-modal
     v-model:show="showModal"
-    draggable
+    :draggable="!isMobile"
     preset="card"
-    style="width: 98%;"
+    class="app-responsive-modal"
     :style="containerStyle"
     :header-style="headerStyle"
     :content-style="contentStyle"

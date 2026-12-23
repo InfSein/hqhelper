@@ -119,17 +119,17 @@ const handleLogout = async () => {
     :trigger="isMobile ? 'click' : 'hover'"
   >
     <template #trigger>
-      <n-button v-if="isMobile" style="--n-height: 65px;">
-        <div class="button-container min-w-41.5 justify-between" style="--isize: 36px; --tsize: 24px;">
+      <n-button v-if="isMobile" class="w-full" style="--n-height: 50px; padding: 0 10px;">
+        <div class="button-container w-full justify-between" style="--isize: 30px; --tsize: 15px;">
           <n-avatar
-            :size="36"
+            :size="30"
             :src="avatarUrl"
-            class="button-avatar"
-            style="background-color: var(--color-background-modal);"
+            class="button-avatar shrink-0"
+            style="background-color: var(--app-color-background-modal);"
           />
-          <div class="user-block">
-            <div class="button-text-sub">{{ userTitle }}</div>
-            <div class="button-text">{{ userNickName }}</div>
+          <div class="user-block flex-1 min-w-0 ml-2">
+            <div class="button-text-sub truncate">{{ userTitle }}</div>
+            <div class="button-text truncate">{{ userNickName }}</div>
           </div>
         </div>
       </n-button>

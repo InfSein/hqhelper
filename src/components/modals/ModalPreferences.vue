@@ -1105,13 +1105,13 @@ const preferenceMenuOptions = computed(() => {
   })
 })
 const appPreferenceTabs = computed(() => {
-  let target = preferenceGroups.value.map(group => group.settings).flat()
-  if (props.appShowUp) {
-    target = preferenceGroups.value[0].settings
-  } else if (isMobile.value && props.appShowFp) {
-    target = preferenceGroups.value[1].settings
+  if (props.appShowUp && !props.appShowFp) {
+    return preferenceGroups.value[0].settings
   }
-  return target
+  if (isMobile.value && props.appShowFp && !props.appShowUp) {
+    return preferenceGroups.value[1].settings
+  }
+  return preferenceGroups.value.map(group => group.settings).flat()
 })
 const currentUPSettings = computed(() => {
   return preferenceGroups.value[0].settings.find(setting => setting.key === currentMenuVal.value)?.children ?? []
@@ -1122,7 +1122,7 @@ const currentFPSettings = computed(() => {
 const modalTitle = computed(() => {
   let icon = SettingsSharp
   let text = t('common.appfunc.user_preference')
-  if (isMobile.value && props.appShowFp) {
+  if (isMobile.value && props.appShowFp && !props.appShowUp) {
     icon = SettingsSuggestFilled
     text = t('common.appfunc.func_setting')
   }
@@ -1157,7 +1157,7 @@ onBeforeUnmount(() => {
 const onLoad = () => {
   if (props.settingGroup) {
     currentMenuVal.value = props.settingGroup
-  } else if (props.appShowFp) {
+  } else if (props.appShowFp && !props.appShowUp) {
     currentMenuVal.value = 'copy_macro'
   } else {
     currentMenuVal.value = 'general'
@@ -1403,7 +1403,6 @@ const containerMaxHeight = computed(() => {
       type="line"
       placement="top"
       default-value="general"
-      style="height: 100%;"
       v-model:value="currentMenuVal"
     >
       <n-tab-pane
@@ -1412,11 +1411,12 @@ const containerMaxHeight = computed(() => {
         :name="group.key"
       >
         <template #tab>
-          <div class="tab-title">
-            <n-icon :size="20"><component :is="group.icon" /></n-icon>
+          <div class="tab-title flex items-center gap-1 whitespace-nowrap">
+            <n-icon :size="18"><component :is="group.icon" /></n-icon>
+            <span class="text-app-xs">{{ group.text }}</span>
           </div>
         </template>
-        <div class="items-container" :style="{ maxHeight: containerMaxHeight }">
+        <div class="items-container mobile-items-container">
           <SettingItem
             v-for="item in currentUPSettings"
             :key="item.key"
@@ -1474,10 +1474,8 @@ const containerMaxHeight = computed(() => {
   padding: 14px 24px !important;
 }
 :deep(.n-tabs-pane-wrapper) {
-  height: 100%;
   .n-tab-pane {
-    height: 100%;
-    padding: 12px 0;
+    padding: 12px 0 4px;
   }
 }
 
@@ -1489,5 +1487,10 @@ const containerMaxHeight = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.mobile-items-container {
+  height: auto;
+  max-height: calc(100dvh - 230px - var(--safe-top) - var(--safe-bottom));
+  padding-bottom: 8px;
 }
 </style>

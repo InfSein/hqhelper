@@ -47,7 +47,7 @@ const ModalPreferences = defineAsyncComponent(() => import('@/components/modals/
 const store = useStore()
 const { t, setLocale } = useLocale()
 const { theme, itemLanguage } = useConfig()
-const { isMobile } = useResponsive()
+const { isMobile, layoutMode, isTouchDevice } = useResponsive()
 const { appMode } = useAppMode()
 const { isRouteLoading } = useRouteLoading()
 const { emitSync, onSync } = useElectronSync()
@@ -173,10 +173,12 @@ const appClass = computed(() => {
     'lang-' + locale.value,
     'theme-' + theme.value,
     'app-' + (isMobile.value ? 'mobile' : 'desktop'),
+    'bp-' + layoutMode.value,
+    isTouchDevice.value ? 'input-touch' : 'input-mouse',
     window.electronAPI ? 'env-electron' : 'env-web',
     appMode.value === 'overlay' ? 'env-overlay' : ''
   ]
-  return classes.join(' ')
+  return classes.filter(Boolean).join(' ')
 })
 const appStyle = computed(() => {
   const fontSize = store.userConfig.custom_font_size || '14px'
@@ -300,7 +302,7 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
             <AppHeader class="app-header" />
           </n-layout-header>
 
-          <n-layout id="main-content" position="absolute" :native-scrollbar="false">
+          <n-layout id="main-content" position="absolute" :native-scrollbar="isMobile">
             <router-view />
             <Transition name="route-loading-fade">
               <div
@@ -416,6 +418,18 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
     padding: 1rem;
   }
 }
+.app-mobile .app-header {
+  height: calc(54px + var(--safe-top));
+  padding: var(--safe-top) 10px 0;
+}
+.app-mobile #main-content {
+  top: calc(55px + var(--safe-top));
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+.app-mobile #main-content :deep(#main-container) {
+  padding: 10px 10px calc(76px + var(--safe-bottom));
+}
 .env-overlay #main-content {
   top: 0;
 }
@@ -441,6 +455,9 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
   justify-content: center;
   background-color: color-mix(in srgb, var(--app-color-background) 72%, transparent);
   backdrop-filter: blur(2px);
+}
+.app-mobile .route-loading-overlay {
+  top: calc(55px + var(--safe-top));
 }
 .env-overlay .route-loading-overlay {
   top: 0;

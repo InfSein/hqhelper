@@ -259,7 +259,8 @@ const handleSave = () => {
 /* Mobile */
 @media screen and (max-width: 767px) {
   .pane-container {
-    height: 400px;
+    height: auto;
+    max-height: calc(100dvh - 230px - var(--safe-top) - var(--safe-bottom));
   }
 }
 </style>

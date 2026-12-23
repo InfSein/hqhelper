@@ -196,11 +196,11 @@ const handleCopyET2LT = async () => {
                 <span>{{ t('eorzea_time_modal.eorzea_time') }}</span>
               </div>
             </template>
-            <div class="flex items-center justify-center gap-2 h-full min-h-8">
+            <div class="flex items-center justify-center gap-2 h-full min-h-9">
               <span :title="formatEorzeaDate(calculatedET)">
                 {{ calculatedET.gameTime }}
               </span>
-              <n-button text @click="handleCopyLT2ET">
+              <n-button quaternary circle size="small" style="min-width: 34px; min-height: 34px;" @click="handleCopyLT2ET">
                 <template #icon>
                   <n-icon :component="isCopiedLT2ET ? CheckRound : ContentCopyRound" />
                 </template>
@@ -223,41 +223,39 @@ const handleCopyET2LT = async () => {
             </template>
             <template #header-extra>
               <div class="flex items-center gap-1">
-                <n-button size="tiny" tertiary @click="handleSetETToCurrent">
+                <n-button size="small" tertiary @click="handleSetETToCurrent">
                   {{ t('eorzea_time_modal.set_to_current_et') }}
                 </n-button>
-                <n-button size="tiny" tertiary @click="handleSetETToNextHour">
+                <n-button size="small" tertiary @click="handleSetETToNextHour">
                   {{ t('eorzea_time_modal.set_to_next_hour') }}
                 </n-button>
               </div>
             </template>
-            <div>
-              <n-input-group>
-                <n-input-number
-                  v-model:value="inputETHour"
-                  :min="0"
-                  :max="23"
-                  placeholder="HH"
-                  class="w-1/2 text-center"
-                  button-placement="both"
-                >
-                  <template #suffix>
-                    <span class="text-sub text-app-xs">{{ t('eorzea_time_modal.hour_suffix') }}</span>
-                  </template>
-                </n-input-number>
-                <n-input-number
-                  v-model:value="inputETMinute"
-                  :min="0"
-                  :max="59"
-                  placeholder="mm"
-                  class="w-1/2 text-center"
-                  button-placement="both"
-                >
-                  <template #suffix>
-                    <span class="text-sub text-app-xs">{{ t('eorzea_time_modal.minute_suffix') }}</span>
-                  </template>
-                </n-input-number>
-              </n-input-group>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <n-input-number
+                v-model:value="inputETHour"
+                :min="0"
+                :max="23"
+                placeholder="HH"
+                class="w-full text-center"
+                button-placement="both"
+              >
+                <template #suffix>
+                  <span class="text-sub text-app-xs">{{ t('eorzea_time_modal.hour_suffix') }}</span>
+                </template>
+              </n-input-number>
+              <n-input-number
+                v-model:value="inputETMinute"
+                :min="0"
+                :max="59"
+                placeholder="mm"
+                class="w-full text-center"
+                button-placement="both"
+              >
+                <template #suffix>
+                  <span class="text-sub text-app-xs">{{ t('eorzea_time_modal.minute_suffix') }}</span>
+                </template>
+              </n-input-number>
             </div>
           </n-card>
 
@@ -269,11 +267,11 @@ const handleCopyET2LT = async () => {
                 <span>{{ t('eorzea_time_modal.next_local_time') }}</span>
               </div>
             </template>
-            <div class="flex items-center justify-center gap-2 h-full min-h-8">
+            <div class="flex items-center justify-center gap-2 h-full min-h-9">
               <span>
                 {{ formatTimestamp(nextLocalDate.getTime()) }}
               </span>
-              <n-button text @click="handleCopyET2LT">
+              <n-button quaternary circle size="small" style="min-width: 34px; min-height: 34px;" @click="handleCopyET2LT">
                 <template #icon>
                   <n-icon :component="isCopiedET2LT ? CheckRound : ContentCopyRound" />
                 </template>

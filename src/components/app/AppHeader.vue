@@ -4,6 +4,7 @@ import {
 } from 'naive-ui'
 import {
   AccessAlarmsOutlined,
+  ArrowBackOutlined,
   ArrowCircleLeftOutlined,
   BackpackFilled,
   CalculateOutlined,
@@ -27,7 +28,9 @@ import {
   InfoOutlined,
   LightModeTwotone,
   MenuFilled,
+  NotificationsOutlined,
   OpenInNewOutlined,
+  RefreshOutlined,
   SettingsSharp,
   SettingsSuggestFilled,
   TaskAltOutlined,
@@ -42,6 +45,7 @@ import useConfig from '@/composables/useConfig'
 import { useLocale } from '@/composables/useLocale'
 import { useDialog } from '@/composables/useDialog'
 import { useAppModals } from '@/composables/useAppModals'
+import { useAnnouncements } from '@/composables/useAnnouncements'
 import { useLazyMount } from '@/composables/useLazyMount'
 import useUiTools from '@/composables/useUiTools'
 import { useEorzeaTime } from '@/composables/useEorzeaTime'
@@ -62,10 +66,33 @@ const { confirm, alertWarning } = useDialog()
 const NAIVE_UI_MESSAGE = useMessage()
 const { renderIcon, optionsRenderer } = useUiTools()
 const { t, currentLocale: locale } = useLocale()
-const { isMobile } = useResponsive()
+const { isMobile, viewportWidth } = useResponsive()
 const { currentET } = useEorzeaTime()
 const { displayCheckUpdatesModal, displayFeedbackModal, displayPreferencesModal } = useAppModals()
 
+const showMobileNotices = ref(false)
+const {
+  isLoggedIn,
+  isRefreshingNotices,
+  activeAnnouncements,
+  unreadCount,
+  formatNotifyTime,
+  markAllAsRead,
+  handleRefreshNotices: refreshNoticesCore,
+  handleDeleteMessage,
+  getAnnouncementIcon,
+  getAnnouncementTypeClass,
+} = useAnnouncements(() => {
+  showMobileNotices.value = false
+})
+
+const handleOpenMobileNotices = () => {
+  showMobileNotices.value = true
+  markAllAsRead()
+}
+const handleRefreshMobileNotices = () => refreshNoticesCore(showMobileNotices.value)
+
+const mobileDrawerWidth = computed(() => Math.min(Math.round(viewportWidth.value * 0.84), 310))
 const isChina = computed(() => locale.value === 'zh')
 const useDesktopUi = computed(() => {
   return !isMobile.value || !!window.electronAPI
@@ -78,7 +105,10 @@ onMounted(() => {
   if (store.userConfig.cache_lasttime_version !== AppStatus.Version) {
     store.userConfig.cache_lasttime_version = AppStatus.Version
     store.updateUserConfig()
-    showChangeLogsModal.value = true
+    // 首次访问引导未完成时不抢占式弹出更新日志，避免双弹窗重叠
+    if (store.userConfig.onboarding_completed) {
+      showChangeLogsModal.value = true
+    }
   }
 })
 
@@ -282,7 +312,6 @@ const menuData = computed(() => {
           icon: CodeOutlined,
           label: t('common.appfunc.macro_manage'),
           description: t('appheader.menu.tooltip.macro_manage'),
-          hide: isMobile.value,
           routerKey: 'macromanage',
           allowNewWindow: false,
         },
@@ -310,14 +339,14 @@ const menuData = computed(() => {
             displayPreferencesModal()
           },
           mobileClick: () => {
-            displayPreferencesModal({ appShowUp: true, appShowFp: false })
+            displayPreferencesModal({ appShowUp: true, appShowFp: true })
           }
         },
         {
           type: 'common',
           label: t('common.appfunc.func_setting'),
           icon: SettingsSuggestFilled,
-          hide: !isMobile.value,
+          hide: true,
           mobileClick: () => {
             displayPreferencesModal({ appShowUp: false, appShowFp: true })
           }
@@ -456,35 +485,80 @@ const desktopMenuData = computed(() => {
     }
   })
 })
-const mobileMenuData = computed(() => {
-  const mobileOptions: CommonMenuOption[] = []
-  menuData.value.forEach(({ options }) => {
-    options?.forEach(option => {
-      if (option.type === 'common' && !option.hide) {
-        mobileOptions.push(option)
-      } else if (option.type === 'router' && !option.hide) {
-        const {
-          currentlyOnPage, redirectToPage,
-        } = resolveRouterMenuOption(option)
-        mobileOptions.push({
-          type: 'common',
+interface MobileMenuEntry {
+  key: string
+  icon: Component
+  label: string
+  hide?: boolean
+  disabled?: boolean
+  active?: boolean
+  click?: () => void
+}
+
+const mobileMenuGroups = computed(() => {
+  const groups: { key: string; title: string; items: MobileMenuEntry[] }[] = []
+  menuData.value.forEach(group => {
+    if (group.hide || group.key === 'refs') return
+    const items: MobileMenuEntry[] = []
+    group.options?.forEach((option, idx) => {
+      if (option.type === 'divider' || option.hide) return
+      if (option.type === 'common') {
+        // 主题切换已置于移动端抽屉顶部快捷按钮，避免重复占据列表
+        if (option.click === switchTheme) return
+        items.push({
+          key: `${group.key}-${idx}`,
           icon: option.icon,
           label: option.label,
-          disabled: option.disabled || currentlyOnPage,
-          click: redirectToPage,
+          disabled: option.disabled,
+          click: option.mobileClick ?? option.click,
+        })
+      } else if (option.type === 'router') {
+        const { currentlyOnPage, redirectToPage } = resolveRouterMenuOption(option)
+        items.push({
+          key: `${group.key}-${idx}`,
+          icon: option.icon,
+          label: option.label,
+          disabled: option.disabled,
+          active: currentlyOnPage,
+          click: currentlyOnPage ? () => { showMenus.value = false } : redirectToPage,
         })
       }
     })
-  })
-  return mobileOptions.map(option => {
-    return {
-      icon: option.icon,
-      label: option.label,
-      hide: option.hide,
-      disabled: option.disabled,
-      click: option.mobileClick ?? option.click,
+    if (items.length) {
+      groups.push({
+        key: group.key,
+        title: group.label,
+        items,
+      })
     }
   })
+  return groups
+})
+
+const mobileRefLinks = computed(() => {
+  if (store.userConfig.language_ui !== 'zh') return []
+  return [
+    { label: '7.x星级配方制作攻略', url: 'https://bbs.nga.cn/read.php?tid=40690311' },
+    { label: '7.x秘籍配方制作攻略', url: 'https://bbs.nga.cn/read.php?tid=41060177' },
+    { label: '宇宙探索攻略', url: 'https://bbs.nga.cn/read.php?tid=43895399' },
+    { label: '制作模拟器 by Tnze', url: 'https://tnze.yyyy.games/#/' },
+    { label: '配装模拟器 by Asvel', url: 'https://asvel.github.io/ffxiv-gearing/' },
+    { label: '鱼糕 by 红豆年糕', url: 'https://fish.ffmomola.com/#/' },
+  ]
+})
+
+const mobileRouteTitle = computed(() => {
+  const path = router.currentRoute.value.path
+  if (path === '/hqwb') return t('common.appfunc.hqwb')
+  if (path === '/workflow') return t('common.appfunc.workflow_calc')
+  if (path === '/gatherclock') return t('common.appfunc.gather_clock')
+  if (path === '/fthelper') return t('common.appfunc.cal_food_and_tinc')
+  if (path === '/cshelper') return t('common.appfunc.cshelper')
+  if (path === '/fchelper') return t('common.appfunc.fchelper')
+  if (path === '/macromanage') return t('common.appfunc.macro_manage')
+  if (path === '/workflow_process') return t('workflow.text.craft_process')
+  if (path.startsWith('/patch/')) return `${t('patch_guide.title')} ${router.currentRoute.value.params.ver ?? ''}`
+  return isFoolsDay.value ? 'NqHelper' : 'HqHelper'
 })
 
 const buildMenuOption = (menuOption : MyMenuOption) : DropdownOption => {
@@ -798,39 +872,94 @@ const handleSwitchHomePage = (target: 'hqwb' | 'workflow') => {
     </div>
     <div class="header-content">
       <div class="app-info">
-        <HqLogo :size="isMobile ? 24 : 15" :nq="isFoolsDay" />
-        <p class="app-name">{{ isFoolsDay ? 'NqHelper' : 'HqHelper' }}</p>
-
-        <n-popover :trigger="isMobile ? 'click' : 'hover'" :keep-alive-on-hover="isMobile" style="max-width: 260px;">
-          <template #trigger>
-            <p>{{ AppStatus.BetaVersion ? ` Beta${AppStatus.BetaVersion}` : AppStatus.Version }}</p>
-          </template>
-          <div class="flex flex-col">
-            <p v-for="(tt, ttIndex) in versionTooltip" :key="`version-tooltip-${ttIndex}`">{{ tt }}</p>
-          </div>
-        </n-popover>
-
-        <!-- <ChristmasTree v-if="showFestivalEgg" style="margin-left: 8px; cursor: pointer;" @click="displayFestivalEggModal" /> -->
-
-        <n-divider vertical></n-divider>
-
-        <n-popover :trigger="isMobile ? 'click' : 'hover'" :keep-alive-on-hover="isMobile">
-          <template #trigger>
-            <p class="cursor-pointer" @click="showEtToolModal = true">
-              <span v-if="isChina"><i class="xiv eorzea-time-chs"></i></span>
-              <span v-else><i class="xiv eorzea-time"></i></span>
-              <span class="time-text">{{ currentET.gameTime }}</span>
-            </p>
-          </template>
-          <div class="flex flex-col items-center justify-center">
-            <p class="text-center">{{ t('game.eorzea_time') }}</p>
-          </div>
-        </n-popover>
-
-        <div class="tail-contents" v-if="!useDesktopUi">
-          <n-button ghost class="menu-button" @click="showMenus = !showMenus">
+        <!-- 移动端二级页面：左侧直接提供返回键与当前页面名称 -->
+        <template v-if="!useDesktopUi && canRouteBack">
+          <n-button
+            quaternary
+            circle
+            class="mobile-header-icon-btn shrink-0"
+            :aria-label="t('appheader.tooltip.back_to_index')"
+            @click="handleRouteBack"
+          >
             <template #icon>
-              <n-icon><menu-filled /></n-icon>
+              <n-icon :size="20"><ArrowBackOutlined /></n-icon>
+            </template>
+          </n-button>
+          <span class="mobile-route-title truncate">{{ mobileRouteTitle }}</span>
+        </template>
+        <!-- 桌面端或移动端首页：品牌 Logo + 名称 + 版本号 -->
+        <template v-else>
+          <HqLogo :size="isMobile ? 22 : 15" :nq="isFoolsDay" class="shrink-0" />
+          <p class="app-name shrink-0">{{ isFoolsDay ? 'NqHelper' : 'HqHelper' }}</p>
+
+          <n-popover :trigger="isMobile ? 'click' : 'hover'" :keep-alive-on-hover="isMobile" style="max-width: 260px;">
+            <template #trigger>
+              <button
+                v-if="!useDesktopUi"
+                type="button"
+                class="mobile-version-pill"
+              >
+                {{ AppStatus.BetaVersion ? `Beta${AppStatus.BetaVersion}` : AppStatus.Version }}
+              </button>
+              <p v-else>{{ AppStatus.BetaVersion ? ` Beta${AppStatus.BetaVersion}` : AppStatus.Version }}</p>
+            </template>
+            <div class="flex flex-col">
+              <p v-for="(tt, ttIndex) in versionTooltip" :key="`version-tooltip-${ttIndex}`">{{ tt }}</p>
+            </div>
+          </n-popover>
+        </template>
+
+        <!-- 桌面端 ET 时钟（带悬停提示） -->
+        <template v-if="useDesktopUi">
+          <n-divider vertical></n-divider>
+
+          <n-popover trigger="hover" :keep-alive-on-hover="false">
+            <template #trigger>
+              <p class="cursor-pointer" @click="showEtToolModal = true">
+                <span v-if="isChina"><i class="xiv eorzea-time-chs"></i></span>
+                <span v-else><i class="xiv eorzea-time"></i></span>
+                <span class="time-text">{{ currentET.gameTime }}</span>
+              </p>
+            </template>
+            <div class="flex flex-col items-center justify-center">
+              <p class="text-center">{{ t('game.eorzea_time') }}</p>
+            </div>
+          </n-popover>
+        </template>
+
+        <!-- 移动端右侧操作组：ET 胶囊按钮 + 通知中心铃铛 + 抽屉菜单 -->
+        <div class="tail-contents" v-if="!useDesktopUi">
+          <n-button
+            quaternary
+            size="small"
+            class="mobile-et-btn"
+            @click="showEtToolModal = true"
+          >
+            <span v-if="isChina"><i class="xiv eorzea-time-chs"></i></span>
+            <span v-else><i class="xiv eorzea-time"></i></span>
+            <span class="ml-1 font-medium">{{ currentET.gameTime }}</span>
+          </n-button>
+          <n-button
+            quaternary
+            circle
+            class="mobile-header-icon-btn"
+            :aria-label="t('announcement.title.notification_center')"
+            @click="handleOpenMobileNotices"
+          >
+            <template #icon>
+              <n-badge dot :show="unreadCount > 0" :offset="[-1, 1]">
+                <n-icon :size="20"><NotificationsOutlined /></n-icon>
+              </n-badge>
+            </template>
+          </n-button>
+          <n-button
+            secondary
+            class="mobile-header-icon-btn menu-button"
+            aria-label="Menu"
+            @click="showMenus = !showMenus"
+          >
+            <template #icon>
+              <n-icon :size="20"><menu-filled /></n-icon>
             </template>
           </n-button>
         </div>
@@ -879,55 +1008,212 @@ const handleSwitchHomePage = (target: 'hqwb' | 'workflow') => {
         </n-dropdown>
       </div>
     </div>
-    
+
+    <!-- 移动端全高分级导航抽屉 -->
     <n-drawer
       v-model:show="showMenus"
       placement="right"
-      :width="250"
+      :width="mobileDrawerWidth"
       :trap-focus="false"
-      :block-scroll="false"
-      to="#main-content"
+      :auto-focus="false"
     >
-      <n-drawer-content>
+      <n-drawer-content
+        closable
+        :title="isFoolsDay ? 'NqHelper' : 'HqHelper'"
+        :body-content-style="{ padding: '12px 14px calc(16px + var(--safe-bottom))' }"
+      >
         <div class="drawer">
-          <AccountView />
-          <n-divider style="margin: 12px 0 8px;" />
-          <div class="drawer-main">
+          <!-- 账号信息 + 快捷主题切换 -->
+          <div class="flex items-center gap-2">
+            <div class="flex-1 min-w-0">
+              <AccountView />
+            </div>
             <n-button
-              :type="currentHomePage === 'workflow' ? 'primary' : 'default'"
-              :secondary="currentHomePage === 'workflow'"
-              @click="openModal(() => handleSwitchHomePage('workflow'))"
+              secondary
+              class="shrink-0"
+              style="width: 50px; height: 50px;"
+              :aria-label="t('common.appfunc.switch_theme')"
+              @click="switchTheme"
             >
               <template #icon>
-                <n-icon><CalculateOutlined /></n-icon>
+                <n-icon :size="20">
+                  <DarkModeTwotone v-if="theme === 'light'" />
+                  <LightModeTwotone v-else />
+                </n-icon>
               </template>
-              {{ t('common.appfunc.workflow_calc') }}
-            </n-button>
-            <n-button
-              :type="currentHomePage === 'hqwb' ? 'primary' : 'default'"
-              :secondary="currentHomePage === 'hqwb'"
-              @click="openModal(() => handleSwitchHomePage('hqwb'))"
-            >
-              <template #icon>
-                <n-icon><DashboardOutlined /></n-icon>
-              </template>
-              {{ t('common.appfunc.hqwb') }}
-            </n-button>
-            <n-divider style="margin: 4px 0;" />
-            <n-button
-              v-for="(item, key) in mobileMenuData"
-              :key="key"
-              v-show="!item?.hide"
-              :disabled="item.disabled"
-              @click="openModal(item.click)"
-            >
-              <template #icon>
-                <n-icon><component :is="item.icon" /></n-icon>
-              </template>
-              {{ item.label }}
             </n-button>
           </div>
+
+          <n-divider style="margin: 12px 0 10px;" />
+
+          <div class="drawer-main">
+            <!-- 核心主页 2 列快捷切换 -->
+            <div class="grid grid-cols-2 gap-2 mb-2">
+              <n-button
+                :type="currentHomePage === 'workflow' ? 'primary' : 'default'"
+                :secondary="currentHomePage === 'workflow'"
+                class="mobile-drawer-home-btn"
+                @click="openModal(() => handleSwitchHomePage('workflow'))"
+              >
+                <template #icon>
+                  <n-icon><CalculateOutlined /></n-icon>
+                </template>
+                <span class="truncate">{{ t('common.appfunc.workflow_calc') }}</span>
+              </n-button>
+              <n-button
+                :type="currentHomePage === 'hqwb' ? 'primary' : 'default'"
+                :secondary="currentHomePage === 'hqwb'"
+                class="mobile-drawer-home-btn"
+                @click="openModal(() => handleSwitchHomePage('hqwb'))"
+              >
+                <template #icon>
+                  <n-icon><DashboardOutlined /></n-icon>
+                </template>
+                <span class="truncate">{{ t('common.appfunc.hqwb') }}</span>
+              </n-button>
+            </div>
+
+            <!-- 分组功能列表 -->
+            <div
+              v-for="group in mobileMenuGroups"
+              :key="group.key"
+              class="mobile-drawer-group"
+            >
+              <div class="mobile-drawer-group-title">{{ group.title }}</div>
+              <div class="flex flex-col gap-1">
+                <n-button
+                  v-for="item in group.items"
+                  :key="item.key"
+                  :quaternary="!item.active"
+                  :secondary="item.active"
+                  :type="item.active ? 'primary' : 'default'"
+                  :disabled="item.disabled"
+                  class="mobile-drawer-row"
+                  @click="openModal(item.click)"
+                >
+                  <template #icon>
+                    <n-icon :size="18"><component :is="item.icon" /></n-icon>
+                  </template>
+                  <span class="truncate">{{ item.label }}</span>
+                </n-button>
+              </div>
+            </div>
+
+            <!-- 中文参考资料折叠组 -->
+            <div v-if="mobileRefLinks.length" class="mobile-drawer-group">
+              <n-collapse>
+                <n-collapse-item title="参考资料 / 推荐工具" name="refs">
+                  <div class="flex flex-col gap-1">
+                    <n-button
+                      v-for="(refItem, rIdx) in mobileRefLinks"
+                      :key="rIdx"
+                      quaternary
+                      class="mobile-drawer-row"
+                      @click="openModal(() => visitUrl(refItem.url))"
+                    >
+                      <template #icon>
+                        <n-icon :size="16"><OpenInNewOutlined /></n-icon>
+                      </template>
+                      <span class="truncate text-app-xs">{{ refItem.label }}</span>
+                    </n-button>
+                  </div>
+                </n-collapse-item>
+              </n-collapse>
+            </div>
+
+            <!-- 底部版本信息 -->
+            <div class="mt-auto pt-3 text-center text-app-2xs text-sub select-none">
+              v{{ AppStatus.Version }}{{ AppStatus.BetaVersion ? ` Beta${AppStatus.BetaVersion}` : '' }} · Patch {{ AppStatus.SupportedGameVersion.CN }}
+            </div>
+          </div>
         </div>
+      </n-drawer-content>
+    </n-drawer>
+
+    <!-- 移动端通知中心底部抽屉 -->
+    <n-drawer
+      v-if="!useDesktopUi"
+      v-model:show="showMobileNotices"
+      placement="bottom"
+      height="72dvh"
+      :auto-focus="false"
+    >
+      <n-drawer-content
+        closable
+        :body-content-style="{ padding: '12px 14px calc(16px + var(--safe-bottom))' }"
+      >
+        <template #header>
+          <div class="flex items-center justify-between w-full pr-2">
+            <div class="flex items-center gap-1.5 font-bold text-app-base">
+              <n-icon :size="18"><NotificationsOutlined /></n-icon>
+              <span>{{ t('announcement.title.notification_center') }}</span>
+            </div>
+            <n-button
+              v-if="isLoggedIn"
+              quaternary
+              circle
+              size="small"
+              :loading="isRefreshingNotices"
+              :title="t('common.refresh')"
+              @click="handleRefreshMobileNotices"
+            >
+              <template #icon>
+                <n-icon :size="18"><RefreshOutlined /></n-icon>
+              </template>
+            </n-button>
+          </div>
+        </template>
+
+        <div v-if="activeAnnouncements.length" class="flex flex-col gap-2">
+          <template v-for="(item, index) in activeAnnouncements" :key="'m-anno-' + item.id">
+            <n-divider v-if="index > 0" style="margin: 4px 0;" />
+            <div class="px-2 py-1.5 rounded">
+              <div class="flex items-start gap-2 leading-snug">
+                <n-icon :size="22" class="shrink-0" :class="getAnnouncementTypeClass(item.type)">
+                  <component :is="getAnnouncementIcon(item.type)" />
+                </n-icon>
+                <div class="flex flex-col min-w-0 flex-1">
+                  <span class="font-semibold text-app-base text-text wrap-break-word">{{ item.title }}</span>
+                  <span v-if="item.notifyTime" class="text-app-2xs text-sub select-none">
+                    {{ formatNotifyTime(item.notifyTime) }}
+                  </span>
+                </div>
+              </div>
+              <div class="mt-1.5 ml-7 text-app-xs text-sub leading-relaxed space-y-1">
+                <p v-for="(line, idx) in item.content" :key="idx" class="m-0 wrap-break-word">
+                  <br v-if="!line.trim()"><template v-else>{{ line }}</template>
+                </p>
+              </div>
+              <div v-if="item.actions?.length || item.deletable" class="flex items-center flex-wrap gap-2 mt-2 ml-7">
+                <n-button
+                  v-for="(act, actIdx) in item.actions"
+                  :key="actIdx"
+                  secondary
+                  type="info"
+                  size="small"
+                  @click="act.onClick"
+                >
+                  {{ act.label }}
+                </n-button>
+                <n-button
+                  v-if="item.deletable"
+                  secondary
+                  type="error"
+                  size="small"
+                  @click="handleDeleteMessage(item.id)"
+                >
+                  {{ t('common.delete') }}
+                </n-button>
+              </div>
+            </div>
+          </template>
+        </div>
+        <n-empty
+          v-else
+          size="medium"
+          :description="t('announcement.message.no_announcements')"
+          class="py-10"
+        />
       </n-drawer-content>
     </n-drawer>
 
@@ -967,15 +1253,20 @@ const handleSwitchHomePage = (target: 'hqwb' | 'workflow') => {
     align-items: center;
   }
 
+  .header-content {
+    min-width: 0;
+  }
+
   .header-content .app-info {
     display: flex;
     align-items: center;
     font-size: 15px;
     line-height: 1;
     margin: 5px 0;
+    min-width: 0;
 
     .app-name {
-      margin: 0 5px 0 3px;
+      margin: 0 4px 0 4px;
       font-weight: 600;
     }
     .time-text {
@@ -985,13 +1276,47 @@ const handleSwitchHomePage = (target: 'hqwb' | 'workflow') => {
     .tail-contents {
       margin-left: auto;
       display: flex;
-
-      .menu-button {
-        margin-left: 20px;
-      }
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
     }
   }
 }
+
+.mobile-route-title {
+  font-size: var(--app-font-size-lg);
+  font-weight: 700;
+  color: var(--app-color-text);
+  margin-left: 2px;
+  min-width: 0;
+}
+
+.mobile-version-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-color-text-sub);
+  font-size: var(--app-font-size-xs);
+  cursor: pointer;
+}
+
+.mobile-et-btn {
+  min-height: 36px;
+  padding: 0 8px;
+  font-size: var(--app-font-size-sm);
+}
+
+.mobile-header-icon-btn {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0;
+}
+
 .drawer {
   display: flex;
   flex-direction: column;
@@ -1002,9 +1327,35 @@ const handleSwitchHomePage = (target: 'hqwb' | 'workflow') => {
     display: flex;
     flex-flow: column;
     justify-content: start;
-    gap: 8px;
+    gap: 10px;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
+}
+
+.mobile-drawer-home-btn {
+  min-height: 42px;
+  padding: 0 8px;
+}
+
+.mobile-drawer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mobile-drawer-group-title {
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
+  color: var(--app-color-text-sub);
+  padding: 2px 8px;
+  user-select: none;
+}
+
+.mobile-drawer-row {
+  justify-content: flex-start;
+  min-height: 42px;
+  padding: 0 10px;
 }
 
 /* Desktop */
@@ -1061,10 +1412,29 @@ const handleSwitchHomePage = (target: 'hqwb' | 'workflow') => {
   }
 }
 
-/* Mobile */
+/* 窄桌面/平板视口（768px–980px）收紧桌面导航间距，防止与右侧 AppTopActions 重叠 */
+@media screen and (min-width: 768px) and (max-width: 980px) {
+  .app-menu {
+    gap: 4px;
+  }
+  .homepage-switcher .homepage-switcher-item {
+    padding: 0 5px;
+  }
+}
+
+/* Mobile（基于 app-mobile 类与 767px 断点双重兜底，兼容横屏手机） */
+.app-mobile .header-content,
+.app-mobile .app-info {
+  width: 100%;
+  height: 100%;
+}
+.app-mobile .app-header .header-content .app-info {
+  margin: 0;
+}
 @media screen and (max-width: 767px) {
   .app-header .header-content .app-info {
     height: 100%;
+    margin: 0;
   }
   .header-content, .app-info {
     width: 100%;

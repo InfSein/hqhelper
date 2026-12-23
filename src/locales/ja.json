@@ -1074,6 +1074,7 @@
     "map": "マップ",
     "medicine": "薬品",
     "message": {
+      "app_beta_tooltip": "現在はテスト版であり、最終品質を示すものではありません。",
       "ask_continue": "続行しますか？",
       "cannot_open_same_modal": "ポップアップを重複して開くことはできません",
       "changes_saved": "変更を保存しました",
@@ -2026,11 +2027,14 @@
       "ui_lang": "UI言語"
     },
     "step_3": {
+      "button": "ボタン",
+      "cell": "セル",
       "desc": "HqHelper では、アイテムボタンやラベルに便利な操作機能が備わっています：",
       "feature_hover_desc": "アイテムの上にカーソルを置くと（スマホではタップ）、レシピ、入手先、ステータス、マーケット参考価格などをプレビューできます。",
       "feature_hover_title": "ホバーで詳細表示",
       "feature_menu_desc": "アイテムを右クリック（スマホでは長押し）すると、アイテム名コピー、/isearch マクロコピー、ワークフロー追加などのメニューが表示されます。",
       "feature_menu_title": "右クリック操作メニュー",
+      "label": "ラベル",
       "name": "操作機能",
       "playground_tip": "👉 下のアイテムにカーソルを合わせたり、右クリックしてメニューを試してみてください：",
       "title": "主な操作機能"
@@ -3027,5 +3031,22 @@
       "append_rate_limited": "追記の送信頻度が高すぎます。{sec}秒後にもう一度お試しください",
       "append_closed": "このフィードバックは解決済みまたはクローズされているため追記できません"
     }
+  },
+  "mobile": {
+    "quick_actions": "クイック操作",
+    "more_actions": "その他の操作",
+    "selected_count": "{count}件選択中",
+    "view_stats": "集計を見る",
+    "back_to_select": "選択に戻る",
+    "tab_notebook": "製作手帳",
+    "tab_selected": "選択済み",
+    "tab_analysis": "分析・手順",
+    "stmt_target": "製作目標",
+    "stmt_semi": "中間素材",
+    "stmt_base": "基本素材",
+    "copy_macro": "マクロコピー",
+    "clock_settings": "時計設定",
+    "search_placeholder": "アイテム名・ID・エリア検索...",
+    "item_detail": "アイテム詳細"
   }
 }

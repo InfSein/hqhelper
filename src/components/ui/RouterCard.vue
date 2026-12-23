@@ -4,9 +4,11 @@ import {
 } from '@vicons/material'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
+import { useResponsive } from '@/composables/useResponsive'
 
 const store = useStore()
 const { t } = useLocale()
+const { isMobile } = useResponsive()
 
 defineProps({
   pageName: {
@@ -27,7 +29,13 @@ const cardClasses = computed(() => {
 </script>
 
 <template>
-  <n-card id="router-card" :class="cardClasses" embedded :bordered="false">
+  <n-card
+    id="router-card"
+    :size="isMobile ? 'small' : 'medium'"
+    :class="cardClasses"
+    embedded
+    :bordered="false"
+  >
     <div class="wrapper">
       <n-breadcrumb separator=">">
         <n-breadcrumb-item @click="$router.push('/')" :title="t('common.back_to_index')">
@@ -37,7 +45,7 @@ const cardClasses = computed(() => {
           <n-icon :component="pageIcon" /> {{ pageName }}
         </n-breadcrumb-item>
       </n-breadcrumb>
-      <div class="tip-container">
+      <div v-if="!isMobile" class="tip-container">
         <p>{{ t('common.route_card_desc') }}</p>
       </div>
     </div>

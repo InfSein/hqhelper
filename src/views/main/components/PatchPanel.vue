@@ -167,12 +167,35 @@ const handleContextMenuClickOutside = () => {
         <span class="card-title__extra">{{ cardDescription }}</span>
       </div>
     </template>
-    <n-flex justify="center">
+    <div v-if="isMobile" class="mobile-scroll-x gap-2 pb-1 snap-x snap-mandatory">
+      <n-button
+        v-for="(patch, index) in XivPatches"
+        :key="'m-patch-' + index"
+        class="patch-button patch-button--mobile snap-start shrink-0"
+        :class="patch.v === patchSelected ? 'selected no-border' : ''"
+        :disabled="!patch.updated"
+        @click="handlePatchSelect(patch)"
+      >
+        <div
+          class="patch-button-background"
+          :style="`background-image: url(${patch.background});`"
+        />
+        <div
+          class="patch-button-content"
+          :style="`background-image: url(${patch.logo});`"
+        >
+          <div class="patch-button-text">
+            {{ getPatchName(patch) }}
+          </div>
+        </div>
+      </n-button>
+    </div>
+    <n-flex v-else justify="center">
       <n-popover
         v-for="(patch, index) in XivPatches"
         :key="index"
         placement="bottom"
-        :trigger="isMobile ? 'manual' : 'hover'"
+        trigger="hover"
       >
         <template #trigger>
           <n-button
@@ -278,6 +301,11 @@ const handleContextMenuClickOutside = () => {
     opacity: 1;
     transform: scale(1);
   }
+  .patch-button.patch-button--mobile {
+    width: 196px;
+    height: 90px;
+    padding: 4px 8px;
+  }
 }
 .popover-container .sub {
   margin-left: 1em;
@@ -286,7 +314,7 @@ const handleContextMenuClickOutside = () => {
 /* Mobile */
 @media (max-width: 768px) {
   .game-patches-panel {
-    .patch-button {
+    .patch-button:not(.patch-button--mobile) {
       width: 100%;
     }
   }

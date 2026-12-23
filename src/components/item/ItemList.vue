@@ -8,11 +8,13 @@ import ButtonCopyAsMacro from '@/components/craft/ButtonCopyAsMacro.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import useConfig from '@/composables/useConfig'
+import { useResponsive } from '@/composables/useResponsive'
 import type { ItemInfo } from '@/types/item'
 
 const store = useStore()
 const { t } = useLocale()
 const { itemLanguage } = useConfig()
+const { isMobile } = useResponsive()
 
 const getItemName = (itemInfo: ItemInfo) => {
   switch (itemLanguage.value) {
@@ -61,13 +63,15 @@ const props = withDefaults(defineProps<ItemListProps>(), {
 })
 
 const getContainerStyles = () => {
+  if (isMobile.value) return ''
   return [
-    props.listHeight? `height: ${props.listHeight + 20}px` : '',
+    props.listHeight ? `height: ${props.listHeight + 20}px` : '',
   ].join(';')
 }
 const getScrollbarStyles = () => {
+  if (isMobile.value) return props.scrollStyle
   return [
-    props.listHeight? `height: ${props.listHeight}px` : '',
+    props.listHeight ? `height: ${props.listHeight}px` : '',
     props.scrollStyle
   ].join(';')
 }
@@ -96,27 +100,32 @@ const listContainer = ref<HTMLElement>()
 </script>
 
 <template>
-  <div v-if="items.length" class="flex flex-col gap-0.75" ref="listContainer" :style="getContainerStyles()">
-    <div v-if="!hideActions" class="flex justify-end gap-0.5">
+  <div v-if="items.length" class="flex flex-col gap-1" ref="listContainer" :style="getContainerStyles()">
+    <div v-if="!hideActions" class="flex justify-end gap-1">
       <ButtonCopyAsMacro
         :items="items"
         :container="listContainer"
       />
-      <n-button size="tiny" v-if="mode === 'default'" @click="mode = 'list'">
+      <n-button :size="isMobile ? 'small' : 'tiny'" v-if="mode === 'default'" @click="mode = 'list'">
         <template #icon>
           <n-icon><ViewListSharp /></n-icon>
         </template>
         {{ t('common.list') }}
       </n-button>
-      <n-button size="tiny" v-else @click="mode = 'default'">
+      <n-button :size="isMobile ? 'small' : 'tiny'" v-else @click="mode = 'default'">
         <template #icon>
           <n-icon><SettingsBackupRestoreSharp /></n-icon>
         </template>
         {{ t('common.go_back') }}
       </n-button>
     </div>
-    <div v-if="mode === 'default'" class="scroll-container overflow-y-scroll" :style="getScrollbarStyles()">
-      <div class="flex flex-col gap-1.25" :style="displayStyle">
+    <div
+      v-if="mode === 'default'"
+      class="scroll-container"
+      :class="isMobile ? 'overflow-y-visible' : 'overflow-y-auto'"
+      :style="getScrollbarStyles()"
+    >
+      <div class="flex flex-col gap-1.5" :style="displayStyle">
         <ItemButton
           v-for="(item, index) in items"
           :key="item.id || ('item-' + index)"
