@@ -91,22 +91,18 @@ onUnmounted(() => {
   }
 })
 
-const imgData = computed(() => {
-  if (typeof props.src === 'string') {
-    return {
-      src: props.src,
-      alt: props.alt || '-',
-    }
-  } else {
-    return {
-      src: props.src?.iconUrl || '',
-      alt: props.alt || (props.src?.[`name_${itemLanguage.value}`] || '-')[0],
-    }
-  }
+const imgSrc = computed(() => {
+  return typeof props.src === 'string' ? props.src : (props.src?.iconUrl || '')
+})
+
+const fallbackAlt = computed(() => {
+  if (props.alt) return props.alt
+  if (typeof props.src === 'string') return '-'
+  return (props.src?.[`name_${itemLanguage.value}`] || '-')[0]
 })
 
 watch(
-  () => imgData.value.src,
+  imgSrc,
   (newSrc, oldSrc) => {
     if (newSrc !== oldSrc) {
       isLoaded.value = false
@@ -131,18 +127,18 @@ const onImageLoadError = () => {
     class="inline-flex shrink-0 items-center justify-center relative select-none overflow-hidden"
     :style="size ? `width: ${size}px; height: ${size}px;` : undefined"
   >
-    <n-skeleton
+    <span
       v-if="!loadFailed && !isLoaded"
-      :width="size"
-      :height="size"
-      class="w-full h-full rounded shrink-0 absolute inset-0"
+      class="icon-placeholder w-full h-full rounded shrink-0 absolute inset-0 bg-bg-hover"
+      aria-hidden="true"
     />
     <img
       v-if="isIntersected && !loadFailed"
       ref="imgRef"
-      alt="never"
+      alt=""
+      decoding="async"
       :draggable="false"
-      :src="imgData.src"
+      :src="imgSrc"
       :width="size"
       :height="size"
       class="select-none w-full h-full object-contain"
@@ -152,13 +148,16 @@ const onImageLoadError = () => {
     />
     <div
       v-if="loadFailed"
-      class="inline-flex shrink-0 items-center justify-center select-none overflow-hidden text-base bg-sub rounded w-full h-full"
+      class="inline-flex shrink-0 items-center justify-center select-none overflow-hidden bg-bg-hover text-sub rounded w-full h-full"
       :style="`font-size: ${(size ?? 14) / 2 + 1}px`"
     >
-      {{ imgData.alt }}
+      {{ fallbackAlt }}
     </div>
   </div>
 </template>
 
 <style scoped>
+.icon-placeholder {
+  opacity: 0.7;
+}
 </style>

@@ -16,7 +16,8 @@ import {
   UnarchiveSharp,
 } from '@vicons/material'
 import ItemSpan from '@/components/item/ItemSpan.vue'
-import ModalPreferences from '@/components/modals/ModalPreferences.vue'
+import { useAppModals } from '@/composables/useAppModals'
+import { usePersistentWorkState } from '@/composables/usePersistentWorkState'
 import ModalCraftMacroEdit from '@/views/macro-manage/components/ModalCraftMacroEdit.vue'
 import ModalBatchAddCraftMacro from '@/views/macro-manage/components/ModalBatchAddCraftMacro.vue'
 import ModalImExportCraftMacro from '@/views/macro-manage/components/ModalImExportCraftMacro.vue'
@@ -31,7 +32,7 @@ import { CopyToClipboard, deepCopy } from '@/tools'
 import {
   _VAR_MACRO_MAXAMOUNT,
   fixWorkState, getDefaultCraftMacro,
-  type WorkState, type RecordedCraftMacro, type CraftMacroRow
+  type RecordedCraftMacro, type CraftMacroRow
 } from '@/types/workstate/macromanage'
 
 const store = useStore()
@@ -45,7 +46,7 @@ const {
   exportCraftMacroText, unarchiveMacroRow,
 } = useMacroHelper()
 
-const workState = ref<WorkState>(fixWorkState())
+const workState = usePersistentWorkState('macromanage_cache_work_state', fixWorkState, { respectDisableFlag: false })
 const showModalCraftMacroEdit = ref(false)
 const showModalImExport = ref(false)
 const showModalBatchAdd = ref(false)
@@ -53,27 +54,7 @@ const imexportMode = ref<"import" | "export">('import')
 const macroEditTarget = ref(getDefaultCraftMacro(-1))
 const macroEditAction = ref<"add" | "edit">('add')
 
-const cachedWorkState = store.userConfig.macromanage_cache_work_state
-if (cachedWorkState && JSON.stringify(cachedWorkState).length > 2) {
-  workState.value = fixWorkState(cachedWorkState)
-  // Compatible with older version caching
-}
 workState.value.recordIndex = Math.max(0, ...workState.value.recordedCraftMacros.map(macro => macro.id)) + 1
-
-// todo - 留意性能：深度侦听需要遍历被侦听对象中的所有嵌套的属性，当用于大型数据结构时，开销很大
-watch(workState, async () => {
-  if (workState.value) {
-    try {
-      await Promise.resolve()
-      store.userConfig.macromanage_cache_work_state = workState.value
-      store.updateUserConfig()
-    } catch (error) {
-      console.error('Error handling workState change:', error)
-    }
-  } else {
-    console.warn('workState or userConfig is not defined')
-  }
-}, { deep: true })
 
 const tableHeight = ref(300)
 const updateHeights = () => {
@@ -657,9 +638,9 @@ const handleBatchAddSubmit = (macros: RecordedCraftMacro[]) => {
   NAIVE_UI_MESSAGE.success(t('macro_manage.message.batch_add_success', { count: macros.length }))
 }
 
-const showPreferencesModal = ref(false)
+const { displayPreferencesModal } = useAppModals()
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'craft_macro', appShowFp: true })
 }
 </script>
 
@@ -766,11 +747,6 @@ const handleSettingButtonClick = () => {
       v-model:macro="macroEditTarget"
       :action="macroEditAction"
       @on-submit="handleMacroEditSubmit"
-    />
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="craft_macro"
-      app-show-fp
     />
     <ModalImExportCraftMacro
       v-model:show="showModalImExport"

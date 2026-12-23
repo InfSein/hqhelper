@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import AppLogoPlate from './AppLogoPlate.vue'
 import StaffGroup from './StaffGroup.vue'
-import ModalSponsorsList from '@/components/modals/ModalSponsorsList.vue'
 import useStaff from "@/composables/useStaff"
 import { useLocale } from '@/composables/useLocale'
+import { useLazyMount } from '@/composables/useLazyMount'
 import { githubInfo } from '@/constants'
 import AppStatus from '@/constants/app'
+
+const ModalSponsorsList = defineAsyncComponent(() => import('@/components/modals/ModalSponsorsList.vue'))
 
 const { t } = useLocale()
 const { staffMembers } = useStaff()
@@ -28,6 +30,7 @@ const appVersions = computed(() => {
 })
 
 const showSponsors = ref(false)
+const mountedSponsors = useLazyMount(showSponsors)
 const viewSponsors = () => {
   showSponsors.value = true
 }
@@ -87,6 +90,7 @@ const viewSponsors = () => {
     </div>
 
     <ModalSponsorsList
+      v-if="mountedSponsors"
       v-model:show="showSponsors"
     />
   </div>

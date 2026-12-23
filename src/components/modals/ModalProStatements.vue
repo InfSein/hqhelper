@@ -2,22 +2,26 @@
 import {
   TableViewOutlined,
 } from '@vicons/material'
-import ModalPreferences from './ModalPreferences.vue'
-import ModalRecommProcesses from './ModalRecommProcesses.vue'
 import CraftStatementsPro from '@/components/craft/CraftStatementsPro.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'
+import { useAppModals } from '@/composables/useAppModals'
+import { useLazyMount } from '@/composables/useLazyMount'
 import type { ItemInfo } from '@/types/item'
 import { useAppCore } from '@/composables/useAppCore'
+
+const ModalRecommProcesses = defineAsyncComponent(() => import('./ModalRecommProcesses.vue'))
 
 const store = useStore()
 const { t } = useLocale()
 const { isMobile } = useResponsive()
+const { displayPreferencesModal } = useAppModals()
 const { getProStatementData, calRecommProcessData } = useAppCore()
 
 const showModal = defineModel<boolean>('show', { required: true })
 const showRecommendedProcessesModal = ref(false)
+const mountedRecommendedProcessesModal = useLazyMount(showRecommendedProcessesModal)
 const proStatementInstace = ref<InstanceType<typeof CraftStatementsPro>>()
 
 interface ModalProStatementsProps {
@@ -55,8 +59,27 @@ const proStatementData = computed(() => {
   return getProStatementData(props.craftTargets, itemsPrepared.value)
 })
 
+let lastRecommProcessData = {
+  craftTargets: [] as ItemInfo[],
+  lv1Items: [] as ItemInfo[],
+  lv2Items: [] as ItemInfo[],
+  lv3Items: [] as ItemInfo[],
+  lvBaseItems: [] as ItemInfo[],
+}
 const recommProcessData = computed(() => {
-  return calRecommProcessData(proStatementData.value.targetItemsForCal, proStatementData.value.lv1ItemsForCal, proStatementData.value.baseItemsForCal)
+  // 关闭时保留上次结果，避免关闭过渡动画期间内容被瞬间清空
+  if (!showRecommendedProcessesModal.value) {
+    return lastRecommProcessData
+  }
+  const pro = proStatementData.value
+  lastRecommProcessData = calRecommProcessData(
+    pro.targetItemsForCal,
+    pro.lv1ItemsForCal,
+    pro.baseItemsForCal,
+    pro.lv2ItemsForCal,
+    pro.lv3ItemsForCal,
+  )
+  return lastRecommProcessData
 })
 
 const handleResetPreparedItems = () => {
@@ -95,9 +118,8 @@ const handleStatementLoaded = () => {
   }
 }
 
-const showPreferencesModal = ref(false)
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'craft_statement', appShowFp: true })
 }
 </script>
 
@@ -138,13 +160,9 @@ const handleSettingButtonClick = () => {
     />
 
     <ModalRecommProcesses
+      v-if="mountedRecommendedProcessesModal"
       v-model:show="showRecommendedProcessesModal"
       v-bind="recommProcessData"
-    />
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="craft_statement"
-      app-show-fp
     />
   </MyModal>
 </template>

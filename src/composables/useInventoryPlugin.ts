@@ -1,7 +1,6 @@
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useStore } from '@/store'
-import { deepCopy } from '@/tools'
-import { getMaterialItems } from '@/tools/item'
+import { getMaterialItemSet } from '@/tools/item'
 import type { ConnectionStatus, ConnectionTestResult, PluginInventoryMessage, PluginMessage } from '@/types/inventory'
 
 const isConnected = shallowRef(false)
@@ -65,7 +64,7 @@ function handleMessage(data: unknown) {
       return
     }
 
-    const validMaterialSet = new Set(getMaterialItems())
+    const validMaterialSet = getMaterialItemSet()
     const newSnapshot: Record<number, number> = {}
 
     for (const item of data.items) {
@@ -93,19 +92,16 @@ function handleMessage(data: unknown) {
     const changedItemIds = Array.from(changedItemIdsSet)
 
     if (changedItemIds.length > 0) {
-      const newInventoryData = deepCopy(store.funcConfig.inventory_data)
+      const inventoryData = store.funcConfig.inventory_data
       for (const id of changedItemIds) {
         const amount = newSnapshot[id] || 0
         if (amount > 0) {
-          newInventoryData[id] = amount
+          inventoryData[id] = amount
         } else {
-          delete newInventoryData[id]
+          delete inventoryData[id]
         }
       }
-      store.setFuncConfig({
-        ...store.funcConfig,
-        inventory_data: newInventoryData,
-      })
+      store.updateFuncConfig()
 
       listeners.forEach(fn => fn(changedItemIds, newSnapshot))
     }

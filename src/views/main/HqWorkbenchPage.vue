@@ -6,12 +6,13 @@ import GearSelectionPanel from '@/views/main/components/GearSelectionPanel.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useAppModals } from '@/composables/useAppModals'
+import { usePersistentWorkState } from '@/composables/usePersistentWorkState'
 import { XivJobRoleMap, type XivPatchVer } from '@/assets/data'
 import { useAppCore } from '@/composables/useAppCore'
 import { getPatchAethersands, getPatchData } from '@/tools/game'
 import { fixGearSelections } from '@/types/game/gear'
 import type { AttireAffix, AccessoryAffix, GearSelections } from '@/types/game/gear'
-import { fixWorkState, type WorkState } from '@/types/workstate/hqworkbench'
+import { fixWorkState } from '@/types/workstate/hqworkbench'
 
 const store = useStore()
 const { t } = useLocale()
@@ -19,32 +20,9 @@ const NAIVE_UI_MESSAGE = useMessage()
 const { calGearSelections } = useAppCore()
 const { joinItemsToWorkflow } = useAppModals()
 
-const workState = ref<WorkState>(fixWorkState())
+const workState = usePersistentWorkState('hqwb_cache_work_state', fixWorkState)
 
 const gearSelectionPanel = ref<InstanceType<typeof GearSelectionPanel>>()
-
-const disable_workstate_cache = store.userConfig.disable_workstate_cache ?? false
-if (!disable_workstate_cache) {
-  const cachedWorkState = store.userConfig.hqwb_cache_work_state
-  if (cachedWorkState && JSON.stringify(cachedWorkState).length > 2) {
-    workState.value = fixWorkState(cachedWorkState)
-  }
-
-  // todo - 留意性能：深度侦听需要遍历被侦听对象中的所有嵌套的属性，当用于大型数据结构时，开销很大
-  watch(workState, async () => {
-    if (workState.value) {
-      try {
-        await Promise.resolve()
-        store.userConfig.hqwb_cache_work_state = workState.value
-        store.updateUserConfig()
-      } catch (error) {
-        console.error('Error handling workState change:', error)
-      }
-    } else {
-      console.warn('workState or userConfig is not defined')
-    }
-  }, {deep: true})
-}
 
 const handleJobButtonDupliClick = () => {
   if (!store.userConfig.disable_jobbtn_doubleclick) {

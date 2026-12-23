@@ -1,7 +1,21 @@
 <script setup lang="ts">
-const OnboardingWizard = defineAsyncComponent(() => import('./components/OnboardingWizard.vue'))
-const MainPage = defineAsyncComponent(() => import('@/views/main/HqWorkbenchPage.vue'))
-const WorkflowPage = defineAsyncComponent(() => import('@/views/workflow/WorkflowPage.vue'))
+import RouteLoadingView from '@/components/app/RouteLoadingView.vue'
+
+const OnboardingWizard = defineAsyncComponent({
+  loader: () => import('./components/OnboardingWizard.vue'),
+  loadingComponent: RouteLoadingView,
+  delay: 120,
+})
+const MainPage = defineAsyncComponent({
+  loader: () => import('@/views/main/HqWorkbenchPage.vue'),
+  loadingComponent: RouteLoadingView,
+  delay: 120,
+})
+const WorkflowPage = defineAsyncComponent({
+  loader: () => import('@/views/workflow/WorkflowPage.vue'),
+  loadingComponent: RouteLoadingView,
+  delay: 120,
+})
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useAppModals } from '@/composables/useAppModals'

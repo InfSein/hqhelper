@@ -5,12 +5,14 @@ import {
   HandshakeOutlined,
   SettingsBackupRestoreSharp,
 } from '@vicons/material'
-import ModalSponsorsList from './ModalSponsorsList.vue'
 import HelpButton from '@/components/ui/HelpButton.vue'
 import StaffGroup from '@/components/app/StaffGroup.vue'
 import useStaff from "@/composables/useStaff"
 import { useLocale } from '@/composables/useLocale'
+import { useLazyMount } from '@/composables/useLazyMount'
 import { qGroupInfo } from '@/constants'
+
+const ModalSponsorsList = defineAsyncComponent(() => import('./ModalSponsorsList.vue'))
 
 const { t } = useLocale()
 const { staffMembers } = useStaff()
@@ -21,6 +23,7 @@ const cautionsConfirmed = ref(false)
 const selectedStaff = ref(0)
 const selectedDonateWay = ref(0)
 const showSponsorsList = ref(false)
+const mountedSponsorsList = useLazyMount(showSponsorsList)
 
 const onLoad = () => {
   cautionsConfirmed.value = false
@@ -192,6 +195,7 @@ const handleStaffSelectionUpdate = () => {
     </template>
 
     <ModalSponsorsList
+      v-if="mountedSponsorsList"
       v-model:show="showSponsorsList"
     />
   </MyModal>

@@ -4,8 +4,7 @@ import StatementListPop from './StatementListPop.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'
-import { objectEqual } from '@/tools'
-import { getItemInfo } from '@/tools/item'
+import { getItemBaseInfo } from '@/tools/item'
 import type { ItemInfo, StatementRow } from '@/types/item'
 
 const store = useStore()
@@ -26,15 +25,18 @@ const props = defineProps<ItemStatementTableProps>()
 
 const tableContainer = ref<HTMLElement>()
 
+const highlightedItemSet = computed(() => new Set(props.highlightedItems))
+
 const rows = computed(() => {
   const rowsRemaining: StatementRow[] = []
   const rowsCleaned : StatementRow[] = []
   const rowsAll : StatementRow[] = []
   for (const itemId in props.itemsTotal) {
     const id = Number(itemId)
-    const itemInfo = getItemInfo(id)
-    const _total = props.itemsTotal[id], _prepared = itemsPrepared.value[id] ?? 0
+    const _total = props.itemsTotal[id]
     if (!_total || _total <= 0) continue
+    const itemInfo = getItemBaseInfo(id)
+    const _prepared = itemsPrepared.value[id] ?? 0
     const item : StatementRow = {
       info: itemInfo,
       amount: {
@@ -71,7 +73,7 @@ const handleNumInputLoop = (row: StatementRow) => {
 }
 
 const handleRowClick = (row: StatementRow) => {
-  if (objectEqual(selectedItem.value, row.info)) selectedItem.value = undefined
+  if (selectedItem.value?.id === row.info.id) selectedItem.value = undefined
   else selectedItem.value = row.info
 }
 </script>
@@ -110,7 +112,7 @@ const handleRowClick = (row: StatementRow) => {
             <tr
               v-for="item in rows.remaining"
               :key="'item-remaining-' + item.info.id"
-              :class="highlightedItems.includes(item.info.id) ? 'highlight' : ''"
+              :class="highlightedItemSet.has(item.info.id) ? 'highlight' : ''"
               @click="handleRowClick(item)"
             >
               <td>
@@ -157,7 +159,7 @@ const handleRowClick = (row: StatementRow) => {
               v-for="item in rows.cleaned"
               :key="'item-cleaned-' + item.info.id"
               class="prepared"
-              :class="highlightedItems.includes(item.info.id) ? 'highlight' : ''"
+              :class="highlightedItemSet.has(item.info.id) ? 'highlight' : ''"
               @click="handleRowClick(item)"
             >
               <td>

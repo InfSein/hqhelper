@@ -9,6 +9,7 @@ import {
   type HqDataVer,
   type XivPatchVer,
 } from '@/assets/data'
+import { isCoreGameDataLoaded } from '@/assets/data/loader'
 import { getItemInfo } from '@/tools/item'
 import type { ItemInfo } from '@/types/item'
 
@@ -20,10 +21,10 @@ export const getImgCdnUrl = (iconID: number, isHq = false) => {
 }
 
 /**
- * 判断核心物品数据库是否已完成异步加载
+ * 判断核心物品数据库是否已完成异步加载（O(1)）
  */
 export const isGameDataLoaded = () => {
-  return Object.keys(XivUnpackedItems).length > 0
+  return isCoreGameDataLoaded()
 }
 
 /**

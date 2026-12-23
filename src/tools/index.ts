@@ -137,15 +137,31 @@ export const checkElectronUpdates = async () : Promise<CallResult<DownloadVersio
   }
 }
 
+let lastCustomBgObjectUrl: string | null = null
+
 export const getAppBackground = async (bg_config: string) => {
-  if (!bg_config) return ''
+  if (!bg_config) {
+    if (lastCustomBgObjectUrl) {
+      URL.revokeObjectURL(lastCustomBgObjectUrl)
+      lastCustomBgObjectUrl = null
+    }
+    return ''
+  }
   if (bg_config === 'custom') {
     const imageBlob = await appBackground.get()
     if (!imageBlob) {
       console.error('Custom background image not found'); return ''
     }
+    if (lastCustomBgObjectUrl) {
+      URL.revokeObjectURL(lastCustomBgObjectUrl)
+    }
     const src = URL.createObjectURL(imageBlob)
+    lastCustomBgObjectUrl = src
     return `url(${src})`
+  }
+  if (lastCustomBgObjectUrl) {
+    URL.revokeObjectURL(lastCustomBgObjectUrl)
+    lastCustomBgObjectUrl = null
   }
   return `url(${bg_config})`
 }
@@ -180,24 +196,52 @@ export const visitUrl = (url: string) => {
   func(url)
 }
 
+let sharedAudioContext: AudioContext | null = null
+const audioBufferCache = new Map<string, AudioBuffer>()
+
+const getSharedAudioContext = (): AudioContext => {
+  if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
+    const Ctor = window.AudioContext || (window as any).webkitAudioContext
+    sharedAudioContext = new Ctor()
+  }
+  if (sharedAudioContext.state === 'suspended') {
+    void sharedAudioContext.resume()
+  }
+  return sharedAudioContext
+}
+
 /**
- * 播放音频
+ * 播放音频（复用全局 AudioContext 并缓存已解码 AudioBuffer，防止上下文泄漏与重复解码）
  * @param source 音频src
  */
 export const playAudio = (source: string) => {
-  const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+  const audioContext = getSharedAudioContext()
+  const isBlobUrl = source.startsWith('blob:')
+  const cached = !isBlobUrl ? audioBufferCache.get(source) : undefined
+
+  const startPlay = (buffer: AudioBuffer) => {
+    const bufferSource = audioContext.createBufferSource()
+    bufferSource.buffer = buffer
+    bufferSource.connect(audioContext.destination)
+    bufferSource.start(0)
+  }
+
+  if (cached) {
+    startPlay(cached)
+    return
+  }
 
   fetch(source)
     .then(response => response.arrayBuffer())
     .then(data => audioContext.decodeAudioData(data))
     .then(buffer => {
-      const source = audioContext.createBufferSource()
-      source.buffer = buffer
-      source.connect(audioContext.destination)
-      source.start(0)
+      if (!isBlobUrl) {
+        audioBufferCache.set(source, buffer)
+      }
+      startPlay(buffer)
     })
     .catch(error => {
-      console.error("Play audio failed:\n"+ error)
+      console.error("Play audio failed:\n" + error)
     })
 }
 

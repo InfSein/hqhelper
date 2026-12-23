@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue'
+import type { SettingGroupKey } from '@/types'
 import type { ItemInfo } from '@/types/item'
 import type { MacroGenerateMode } from '@/types/config/func'
 import type { RecipeDifficulty, RecordedCraftMacro } from '@/types/workstate/macromanage'
@@ -43,6 +44,15 @@ const modalMatchedMacrosData = ref<MatchedMacrosModalData>({
 const showModalFeedback = ref(false)
 const showModalFeedbackHistory = ref(false)
 const highlightFeedbackId = ref<number | undefined>(undefined)
+
+// 全局单例偏好设置弹窗状态
+export interface PreferencesModalOptions {
+  settingGroup?: SettingGroupKey
+  appShowUp?: boolean
+  appShowFp?: boolean
+}
+const showModalPreferences = ref(false)
+const modalPreferencesOptions = ref<PreferencesModalOptions>({})
 
 // 记录当前已打开的偏好设置弹窗数量，供页面引导避让弹窗遮挡
 const openPreferencesModalCount = ref(0)
@@ -124,6 +134,11 @@ export function useAppModals() {
     showModalFeedbackHistory.value = true
   }
 
+  const displayPreferencesModal = (options: PreferencesModalOptions = {}) => {
+    modalPreferencesOptions.value = options
+    showModalPreferences.value = true
+  }
+
   return {
     showCopyMacroModal,
     macroMapValue,
@@ -161,6 +176,10 @@ export function useAppModals() {
     showModalFeedbackHistory,
     highlightFeedbackId,
     displayFeedbackHistoryModal,
+
+    showModalPreferences,
+    modalPreferencesOptions,
+    displayPreferencesModal,
 
     isPreferencesModalOpen,
     setPreferencesModalOpenState,

@@ -10,6 +10,7 @@ import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'
 import { useCostAndBenefit } from '@/composables/useCostAndBenefit'
+import { useLazyMount } from '@/composables/useLazyMount'
 import { type XivPatchVer } from '@/assets/data'
 import { getItemInfo } from '@/tools/item'
 import { classifyMaterials } from '@/tools/item/classify'
@@ -146,6 +147,8 @@ const aethersands = computed(() => {
 
 const showStatementModal = ref(false)
 const showProStatementModal = ref(false)
+const mountedStatementModal = useLazyMount(showStatementModal)
+const mountedProStatementModal = useLazyMount(showProStatementModal)
 const showStatement = () => {
   if (store.funcConfig.use_traditional_statement) {
     showStatementModal.value = true
@@ -175,6 +178,7 @@ const handleDisplayImportExportModal = () => {
   showImportExportModal.value = true
 }
 const showImportExportModal = ref(false)
+const mountedImportExportModal = useLazyMount(showImportExportModal)
 
 const {
   showModal: showCostAndBenefitModal,
@@ -183,6 +187,7 @@ const {
   updateItemPrices,
   openModal: handleAnalysisItemPrices,
 } = useCostAndBenefit(statementData)
+const mountedCostAndBenefitModal = useLazyMount(showCostAndBenefitModal)
 provide('updateItemPrices', updateItemPrices)
 
 const costAndBenefitDescriptions = computed(() => {
@@ -339,18 +344,22 @@ const costAndBenefitDescriptions = computed(() => {
     </div>
 
     <ModalCraftStatements
+      v-if="mountedStatementModal"
       v-model:show="showStatementModal"
       v-bind="statementData"
     />
     <ModalProStatements
+      v-if="mountedProStatementModal"
       v-model:show="showProStatementModal"
       v-bind="statementData"
     />
     <ModalImExportMain
+      v-if="mountedImportExportModal"
       v-model:show="showImportExportModal"
       v-bind="importExportData"
     />
     <ModalCostAndBenefit
+      v-if="mountedCostAndBenefitModal"
       v-model:show="showCostAndBenefitModal"
       :cost-items="statementData.materialsLvBase"
       :benefit-items="statementData.craftTargets"

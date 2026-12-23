@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import CraftStatistics from '@/components/craft/CraftStatistics.vue'
-import ModalProStatements from '@/components/modals/ModalProStatements.vue'
-import ModalCostAndBenefit from '@/components/modals/ModalCostAndBenefit.vue'
-import ModalCraftStatements from '@/components/modals/ModalCraftStatements.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useCostAndBenefit } from '@/composables/useCostAndBenefit'
+import { useLazyMount } from '@/composables/useLazyMount'
 import type { StatementData } from '@/types/core'
+
+const ModalProStatements = defineAsyncComponent(() => import('@/components/modals/ModalProStatements.vue'))
+const ModalCostAndBenefit = defineAsyncComponent(() => import('@/components/modals/ModalCostAndBenefit.vue'))
+const ModalCraftStatements = defineAsyncComponent(() => import('@/components/modals/ModalCraftStatements.vue'))
 
 const store = useStore()
 const { t } = useLocale()
@@ -21,6 +23,8 @@ const hidePrecraftMaterials = defineModel<boolean | undefined>('hidePrecraftMate
 
 const showStatementModal = ref(false)
 const showProStatementModal = ref(false)
+const mountedStatementModal = useLazyMount(showStatementModal)
+const mountedProStatementModal = useLazyMount(showProStatementModal)
 const showStatement = () => {
   if (store.funcConfig.use_traditional_statement) {
     showStatementModal.value = true
@@ -35,6 +39,7 @@ const {
   updatingPrice,
   openModal: handleAnalysisItemPrices,
 } = useCostAndBenefit(statementData)
+const mountedCostAndBenefitModal = useLazyMount(showCostAndBenefitModal)
 </script>
 
 <template>
@@ -59,14 +64,17 @@ const {
       />
       
       <ModalCraftStatements
+        v-if="mountedStatementModal"
         v-model:show="showStatementModal"
         v-bind="statementData"
       />
       <ModalProStatements
+        v-if="mountedProStatementModal"
         v-model:show="showProStatementModal"
         v-bind="statementData"
       />
       <ModalCostAndBenefit
+        v-if="mountedCostAndBenefitModal"
         v-model:show="showCostAndBenefitModal"
         :cost-items="statementData.materialsLvBase"
         :benefit-items="statementData.craftTargets"

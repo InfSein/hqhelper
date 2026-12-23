@@ -1,3 +1,4 @@
+import { markRaw } from 'vue'
 import type { ItemInfo } from '@/types/item'
 
 import {
@@ -18,9 +19,9 @@ import {
   calculatePosVal,
   getNearestAetheryte,
 } from '@/tools/game/map'
-import { deepCopy, range } from '@/tools'
+import { range } from '@/tools'
 import { getImgCdnUrl } from '@/tools/game'
-import { getItemDesc } from '@/assets/data/loader'
+import { isCoreGameDataLoaded } from '@/assets/data/loader'
 
 /**
  * 获取可以精选的道具映射表
@@ -51,31 +52,85 @@ const getReduceMapReverted = () => {
 const reduceMap = getReduceMap()
 const revertedReduceMap = getReduceMapReverted()
 
-/**
- * 获取素材物品
- * 素材物品指可以用来制作其他物品的道具
- */
-export const getMaterialItems = () => {
-  return [
-    ...range(2, 19), // 碎晶／水晶／晶簇
-    ...new Set(
-      Object.values(XivUnpackedRecipes)
-        .flatMap(recipe => recipe.materials.filter((_, i) => i % 2 === 0))
-    )
-  ].sort((a, b) => a - b);
+let cachedMaterialItems: number[] | null = null
+let cachedMaterialItemSet: ReadonlySet<number> | null = null
+let cachedItemNameRevertMap: Map<string, number> | null = null
+let cachedItemNameLowerRevertMap: Map<string, number> | null = null
+const itemBaseCache = new Map<number, ItemInfo>()
+
+/** 清理派生缓存（核心数据重载时调用） */
+export const invalidateItemCaches = () => {
+  cachedMaterialItems = null
+  cachedMaterialItemSet = null
+  cachedItemNameRevertMap = null
+  cachedItemNameLowerRevertMap = null
+  itemBaseCache.clear()
 }
 
 /**
- * 获取物品名称映射表
+ * 获取素材物品（模块级缓存，仅构建一次）
+ * 素材物品指可以用来制作其他物品的道具
+ */
+export const getMaterialItems = (): number[] => {
+  if (cachedMaterialItems) return cachedMaterialItems
+  const idSet = new Set<number>(range(2, 19)) // 碎晶／水晶／晶簇
+  for (const rid in XivUnpackedRecipes) {
+    const mats = XivUnpackedRecipes[rid].materials
+    for (let i = 0; i < mats.length; i += 2) {
+      const matId = mats[i]
+      if (matId > 0) idSet.add(matId)
+    }
+  }
+  const sorted = Array.from(idSet).sort((a, b) => a - b)
+  if (isCoreGameDataLoaded()) {
+    cachedMaterialItems = sorted
+    cachedMaterialItemSet = idSet
+  }
+  return sorted
+}
+
+/** 获取素材物品 ID 集合（O(1) 判断，模块级缓存） */
+export const getMaterialItemSet = (): ReadonlySet<number> => {
+  if (cachedMaterialItemSet) return cachedMaterialItemSet
+  const list = getMaterialItems()
+  if (cachedMaterialItemSet) return cachedMaterialItemSet
+  return new Set(list)
+}
+
+/**
+ * 获取物品名称映射表（模块级缓存）
  * @映射规则 `item_name` -> `item_id`
  * @注释 `item_name` 包括中英日文版本，道具出现重复时会覆盖
  */
-export const getItemNameRevertMap = () => {
+export const getItemNameRevertMap = (): Map<string, number> => {
+  if (cachedItemNameRevertMap) return cachedItemNameRevertMap
   const map = new Map<string, number>()
-  for (const item of Object.values(XivUnpackedItems)) {
-    map.set(item.name[0], item.id)
-    map.set(item.name[1], item.id)
-    map.set(item.name[2], item.id)
+  for (const idStr in XivUnpackedItems) {
+    const item = XivUnpackedItems[Number(idStr)]
+    if (!item?.name) continue
+    if (item.name[0]) map.set(item.name[0], item.id)
+    if (item.name[1]) map.set(item.name[1], item.id)
+    if (item.name[2]) map.set(item.name[2], item.id)
+  }
+  if (isCoreGameDataLoaded()) {
+    cachedItemNameRevertMap = map
+  }
+  return map
+}
+
+/** 获取全小写物品名称映射表（用于大小写不敏感的 O(1) 名称解析） */
+export const getItemNameLowerRevertMap = (): Map<string, number> => {
+  if (cachedItemNameLowerRevertMap) return cachedItemNameLowerRevertMap
+  const map = new Map<string, number>()
+  for (const idStr in XivUnpackedItems) {
+    const item = XivUnpackedItems[Number(idStr)]
+    if (!item?.name) continue
+    if (item.name[0]) map.set(item.name[0].toLowerCase(), item.id)
+    if (item.name[1]) map.set(item.name[1].toLowerCase(), item.id)
+    if (item.name[2]) map.set(item.name[2].toLowerCase(), item.id)
+  }
+  if (isCoreGameDataLoaded()) {
+    cachedItemNameLowerRevertMap = map
   }
   return map
 }
@@ -106,52 +161,52 @@ export const sortItems = (items: ItemInfo[], by: "recipeOrder" | "recipeOrderSea
 }
 
 
-/**
- * 获取道具信息
- * @param item 物品ID
- * @param amount 数量（可选，默认为 0）
- * @returns 处理后的道具信息
- */
-export const getItemInfo = (item: `${number}` | number, amount = 0) => {
-  // * 尝试从items表中获取物品完整信息
-  const itemID = Number(item)
-  const itemAmount = amount
-
-  let _item : XivUnpackedItem = {
-    id: 0,
-    need: 0,
-    icon: -1,
-    name: ['','',''],
-    desc: ['','',''],
-    uc: -1,
-    pc: -1,
-    mkc: -1,
-    rids: [], ilv: -1, sc: 0, so: 0, hqable: false, rarity: 0,
-    dye: 0, act: 0, tradable: false, collectable: false, reduce: false,
-    elv: 0, ms: 0, bpm: [], spm: [], aa: undefined,
-    jobs: 0, jd: false, p: '', apm: []
-  }
-
+/** 构建单个物品的基础静态信息（内部函数，结果会被缓存复用） */
+const buildItemBaseInfo = (itemID: number): ItemInfo => {
+  // 直接读取只读静态表，避免每次深拷贝
+  const rawItem = itemID ? XivUnpackedItems?.[itemID] : undefined
   let itemValid = true
+  let _item: XivUnpackedItem
+
   if (itemID) {
-    if (XivUnpackedItems?.[itemID]) {
-      _item = deepCopy(XivUnpackedItems?.[itemID])
+    if (rawItem) {
+      _item = rawItem
     } else {
       itemValid = false
-      console.log('[开发提示] 此物品在items表中缺失:', item)
+      console.log('[开发提示] 此物品在items表中缺失:', itemID)
+      _item = {
+        id: itemID,
+        icon: -1,
+        name: ['', '', ''],
+        uc: -1,
+        rids: [], ilv: -1, sc: 0, so: 0, hqable: false, rarity: 0,
+        tradable: false, collectable: false,
+        elv: 0, bpm: [], aa: undefined,
+        jobs: 0, p: '', apm: [],
+      }
     }
-    _item.id = itemID
+  } else {
+    _item = {
+      id: 0,
+      icon: -1,
+      name: ['', '', ''],
+      uc: -1,
+      rids: [], ilv: -1, sc: 0, so: 0, hqable: false, rarity: 0,
+      tradable: false, collectable: false,
+      elv: 0, bpm: [], aa: undefined,
+      jobs: 0, p: '', apm: [],
+    }
   }
 
   // * 组装ItemInfo的基本参数
   const itemInfo = {
-    id: _item.id,
+    id: itemID || _item.id,
     valid: itemValid,
-    amount: itemAmount
+    amount: 0,
   } as ItemInfo
   if (_item.name.length !== 3 || (_item.desc && _item.desc.length !== 3)) {
     console.error('[getItemInfo] 数据不符合规范:', _item)
-    return itemInfo
+    return markRaw(itemInfo)
   }
   itemInfo.sortOrder = _item.so
   itemInfo.itemLevel = _item.ilv
@@ -159,9 +214,11 @@ export const getItemInfo = (item: `${number}` | number, amount = 0) => {
   itemInfo.name_ja = _item.name[0]
   itemInfo.name_en = _item.name[1]
   itemInfo.name_zh = _item.name[2]
-  itemInfo.descJA = _item.desc?.[0] ?? getItemDesc(itemID, 'ja')
-  itemInfo.descEN = _item.desc?.[1] ?? getItemDesc(itemID, 'en')
-  itemInfo.descZH = _item.desc?.[2] ?? getItemDesc(itemID, 'zh')
+  // 描述不再在此处调用 getItemDesc()，避免将全应用 computed 绑定到 itemDescsVersion；
+  // 展示端（ItemPop）会自动回退按需读取 getItemDesc(id, lang)
+  itemInfo.descJA = _item.desc?.[0] ?? ''
+  itemInfo.descEN = _item.desc?.[1] ?? ''
+  itemInfo.descZH = _item.desc?.[2] ?? ''
   itemInfo.classJobId = _item.jobs
   itemInfo.patch = _item.p || '???'
   itemInfo.hqable = _item.hqable
@@ -398,8 +455,39 @@ export const getItemInfo = (item: `${number}` | number, amount = 0) => {
     }
   }
 
-  // * 组装完毕，返回结果
-  return itemInfo
+  // * 组装完毕，标记 markRaw 避免 Vue 深层代理大型静态对象
+  return markRaw(itemInfo)
+}
+
+/**
+ * 获取只读缓存的基础物品信息（零分配，适用于不修改 amount 的高频只读场景）
+ */
+export const getItemBaseInfo = (item: `${number}` | number): ItemInfo => {
+  const itemID = Number(item)
+  if (!Number.isFinite(itemID)) {
+    return buildItemBaseInfo(0)
+  }
+  const cached = itemBaseCache.get(itemID)
+  if (cached) return cached
+  const built = buildItemBaseInfo(itemID)
+  if (isCoreGameDataLoaded() || itemID === 0) {
+    itemBaseCache.set(itemID, built)
+  }
+  return built
+}
+
+/**
+ * 获取道具信息（复用基础信息缓存，仅浅克隆顶层对象以安全承载独立 amount）
+ * @param item 物品ID
+ * @param amount 数量（可选，默认为 0）
+ * @returns 处理后的道具信息
+ */
+export const getItemInfo = (item: `${number}` | number, amount = 0): ItemInfo => {
+  const base = getItemBaseInfo(item)
+  return markRaw({
+    ...base,
+    amount,
+  })
 }
 
 /**
@@ -408,7 +496,7 @@ export const getItemInfo = (item: `${number}` | number, amount = 0) => {
  */
 export const item_map2list = (itemMap: Record<number, number>): ItemInfo[] => {
   const list: ItemInfo[] = []
-  const hasLoadedItems = Object.keys(XivUnpackedItems).length > 0
+  const hasLoadedItems = isCoreGameDataLoaded()
   for (const _id in itemMap) {
     const id = Number(_id)
     const amount = itemMap[id]

@@ -21,14 +21,15 @@ import ItemSelector from '@/components/item/ItemSelector.vue'
 import ItemSelectTable from '@/components/item/ItemSelectTable.vue'
 import CraftStatements from '@/components/craft/CraftStatements.vue'
 import CraftStatistics from '@/components/craft/CraftStatistics.vue'
-import ModalPreferences from '@/components/modals/ModalPreferences.vue'
 import CraftRecommProcess from '@/components/craft/CraftRecommProcess.vue'
 import CraftStatementsPro from '@/components/craft/CraftStatementsPro.vue'
-import ModalCostAndBenefit from '@/components/modals/ModalCostAndBenefit.vue'
 import NotebookPanel from '@/views/workflow/components/NotebookPanel.vue'
 import ShareWorkflowPop from '@/views/workflow/components/ShareWorkflowPop.vue'
 import ImportItemListPop from '@/views/workflow/components/ImportItemListPop.vue'
-import ModalWorkflowsManage from '@/views/workflow/components/ModalWorkflowsManage.vue'
+import { useLazyMount } from '@/composables/useLazyMount'
+
+const ModalCostAndBenefit = defineAsyncComponent(() => import('@/components/modals/ModalCostAndBenefit.vue'))
+const ModalWorkflowsManage = defineAsyncComponent(() => import('@/views/workflow/components/ModalWorkflowsManage.vue'))
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'
@@ -40,7 +41,6 @@ import { useWorkflowStatistics } from '@/composables/useWorkflowStatistics'
 import { useWorkflowViewSlider } from '@/views/workflow/composables/useWorkflowViewSlider'
 import { useAppModals } from '@/composables/useAppModals'
 import { onInventoryChange, offInventoryChange } from '@/composables/useInventoryPlugin'
-import { type SettingGroupKey } from '@/types'
 import type { SpotlightTourStep } from '@/types/tour'
 import type SpotlightTour from '@/components/templates/SpotlightTour.vue'
 import { getDefaultWorkflow, _VAR_MAX_WORKFLOW, type Workflow } from '@/types/workstate/workflow'
@@ -53,7 +53,7 @@ const { isMobile } = useResponsive()
 const { confirmWarning } = useDialog()
 const { renderIcon, optionsRenderer } = useUiTools()
 const NAIVE_UI_MESSAGE = useMessage()
-const { isPreferencesModalOpen } = useAppModals()
+const { isPreferencesModalOpen, displayPreferencesModal } = useAppModals()
 
 // #region workflow state & statistics
 const { workState, currentWorkflow } = useWorkflowState()
@@ -66,10 +66,6 @@ const {
 // #endregion
 
 // #region UI state & heights
-const showPreferencesModal = ref(false)
-const preferenceSettingGroup = ref<SettingGroupKey | undefined>(undefined)
-const preferenceAppShowUP = ref(false)
-const preferenceAppShowFP = ref(false)
 const selectedAnaTab = ref('statistics')
 
 const headerBlock = ref<HTMLElement>()
@@ -197,6 +193,7 @@ const handleAddWorkflow = () => {
   nextTick(updateHeights)
 }
 const showWorkflowsManageModal = ref(false)
+const mountedWorkflowsManageModal = useLazyMount(showWorkflowsManageModal)
 const handleManageWorkflows = () => {
   showWorkflowsManageModal.value = true
 }
@@ -515,10 +512,11 @@ const handleCollapseOrUncollapseAllRecommGroupBlocks = () => {
   }
 }
 const handleRecommSettingButtonClick = () => {
-  preferenceAppShowUP.value = false
-  preferenceAppShowFP.value = true
-  preferenceSettingGroup.value = 'recomm_process'
-  showPreferencesModal.value = true
+  displayPreferencesModal({
+    settingGroup: 'recomm_process',
+    appShowUp: false,
+    appShowFp: true,
+  })
 }
 
 const {
@@ -526,6 +524,7 @@ const {
   updatingPrice,
   openModal: handleAnalysisItemPrices,
 } = useCostAndBenefit(statementData)
+const mountedCostAndBenefitModal = useLazyMount(showCostAndBenefitModal)
 
 const showStatementSyncButton = computed(() => {
   return store.funcConfig.inventory_workflow_enable_sync || (
@@ -1112,20 +1111,16 @@ watch(
     </MyModal>
 
     <ModalWorkflowsManage
+      v-if="mountedWorkflowsManageModal"
       v-model:show="showWorkflowsManageModal"
       v-model:workflows="workState.workflows"
       @after-save="handleFixWorkStateAfterWorkflowsManaged"
     />
     <ModalCostAndBenefit
+      v-if="mountedCostAndBenefitModal"
       v-model:show="showCostAndBenefitModal"
       :cost-items="statementData.materialsLvBase"
       :benefit-items="statementData.craftTargets"
-    />
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      :setting-group="preferenceSettingGroup"
-      :app-show-up="preferenceAppShowUP"
-      :app-show-fp="preferenceAppShowFP"
     />
 
     <SpotlightTour

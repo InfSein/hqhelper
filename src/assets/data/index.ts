@@ -56,8 +56,7 @@ export const XivUnpackedCollectableSubmissions = JsonXivUnpackedCollectableSubmi
 import JsonXivUnpackedFashionClothes from './unpacks/fashion-clothes.json'
 export const XivUnpackedFashionClothes = JsonXivUnpackedFashionClothes as Record<string, number[]>
 
-import JsonXivUnpackedGatheringItems from './unpacks/gathering-items.json'
-export const XivUnpackedGatheringItems = JsonXivUnpackedGatheringItems as Record<number, {
+export interface XivUnpackedGatheringItem {
   level: number
   star: number
   /**
@@ -92,7 +91,9 @@ export const XivUnpackedGatheringItems = JsonXivUnpackedGatheringItems as Record
    * * 为 undefined 时，代表不需要传承录或缺失数据
    */
   folkloreBook?: number
-}>
+}
+// 由构建期异步辅助分片填充，避免进入首屏入口 bundle
+export const XivUnpackedGatheringItems: Record<number, XivUnpackedGatheringItem> = {}
 
 import JsonHqData from './unpacks/hqdata.json'
 export interface HqDataVer {
@@ -215,8 +216,8 @@ export interface ItemTradeInfo {
   npc?: number
   tradeAlter?: ItemTradeInfo
 }
-import JsonXivUnpackedTradeMap from './unpacks/trade-map.json'
-export const XivUnpackedTradeMap = JsonXivUnpackedTradeMap as Record<number, ItemTradeInfo>
+// 由构建期异步辅助分片填充，避免进入首屏入口 bundle
+export const XivUnpackedTradeMap: Record<number, ItemTradeInfo> = {}
 
 export interface ItemGilShopInfo {
   receiveCount: number
@@ -224,8 +225,8 @@ export interface ItemGilShopInfo {
   costCount: number
   npc?: number
 }
-import JsonXivUnpackedGilShops from './unpacks/gil-shops.json'
-export const XivUnpackedGilShops = JsonXivUnpackedGilShops as Record<number, ItemGilShopInfo>
+// 由构建期异步辅助分片填充，避免进入首屏入口 bundle
+export const XivUnpackedGilShops: Record<number, ItemGilShopInfo> = {}
 
 export interface XivUnpackedNpc {
   id: number

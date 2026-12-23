@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, h, nextTick, markRaw, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, h, nextTick, onBeforeUnmount } from 'vue'
 import {
   CloseRound,
   DeleteFilled,
@@ -29,14 +29,23 @@ import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'
 import { useAppModals } from '@/composables/useAppModals'
 import { useDialog } from '@/composables/useDialog'
-import { useItemContextMenu } from '@/composables/useItemContextMenu'
+import {
+  useItemContextMenuTrigger,
+  useGlobalItemContextMenuState,
+} from '@/composables/useGlobalItemContextMenu'
 import { useStore } from '@/store'
 import CommonGroupIcon from '@/assets/icons/game-ui/recipe-notebook/group-common.svg'
 import MasterGroupIcon from '@/assets/icons/game-ui/recipe-notebook/group-master.svg'
 import SpecialGroupIcon from '@/assets/icons/game-ui/recipe-notebook/group-special.svg'
-import { XivJobs, XivRecipeCustomLists, XivSrbMap, XivUnpackedRecipes, XivUnpackedItems } from '@/assets/data'
-import { sortRecord } from '@/tools'
-import { getItemInfo, sortItems, getItemNameRevertMap } from '@/tools/item'
+import { XivJobs, XivRecipeCustomLists, XivUnpackedItems } from '@/assets/data'
+import { getItemInfo, sortItems, getItemNameRevertMap, getItemNameLowerRevertMap } from '@/tools/item'
+import {
+  useNotebookIndex,
+  getMaterialReverseRecipeMap,
+  specialGroupDefs,
+  type NotebookMenu,
+  type SpecialMenuTreeNode,
+} from '@/views/workflow/composables/useNotebookIndex'
 import type { ItemInfo } from '@/types/item'
 import { decodeShareCode } from '@/tools/shareCode'
 import AppStatus from '@/constants/app'
@@ -44,7 +53,7 @@ import AppStatus from '@/constants/app'
 const store = useStore()
 const { t } = useLocale()
 const { isMobile } = useResponsive()
-const { itemLanguage } = useConfig()
+const { uiLanguage, itemLanguage } = useConfig()
 const { confirmWarning, alertInfo } = useDialog()
 const NAIVE_UI_MESSAGE = useMessage()
 
@@ -74,381 +83,11 @@ const scrollToTop = () => {
   })
 }
 
-// #region notebook data structure
-interface NotebookGroup {
-  job: number
-  menus: {
-    /** 分级配方 */
-    common: Record<`i_${number}`, NotebookMenu>
-    /** 特殊配方 */
-    special: Record<`i_${number}`, NotebookMenu>
-    /** 秘籍配方 */
-    master: Record<`i_${number}`, NotebookMenu>
-  }
-}
-interface NotebookMenu {
-  id: number
-  name: string
-  contentGroups: Record<number, {
-    id: number
-    name?: string
-    items: ItemInfo[]
-  }>
-}
-
-/** 特殊配方分类 ID 枚举 */
-enum SpecialNotebookId {
-  /** 房屋：内外装潢 */
-  furn_inout = 1,
-  /** 房屋：庭具 */
-  furn_outdoor = 2,
-  /** 房屋：家具 */
-  furn_furnishing = 3,
-  /** 房屋：桌台&地毯 */
-  furn_tableOrFloor = 4,
-  /** 房屋：桌上 */
-  furn_tableTop = 5,
-  /** 房屋：壁挂 */
-  furn_wall = 6,
-
-  /** 收藏品交易 */
-  collectables = 10,
-
-  /** 职业任务：珠串万货街交易 */
-  jobQuest_wachumeqimeqi = 20,
-  /** 职业任务：魔法大学交易 */
-  jobQuest_studium = 21,
-  /** 职业任务：中庸工艺馆交易 */
-  jobQuest_crystarium = 22,
-
-  /** 支线任务：天钢工具 */
-  sideQuest_skysteel = 30,
-  /** 支线任务：莫雯卓越工具 */
-  sideQuest_splendorous = 31,
-  /** 支线任务：重建伊修加德 */
-  sideQuest_ishgardRestoration = 32,
-  /** 支线任务：其他 */
-  sideQuest_other = 33,
-
-  /** 其他（染剂、头花） */
-  other = 99,
-}
-
-/** 特殊配方一级分类定义接口 */
-interface SpecialGroupDef {
-  groupKey: string
-  labelKey: string
-  snidRange?: SpecialNotebookId[]
-  match?: (id: number) => boolean
-  sortChildren?: (a: SpecialMenuTreeNode['children'][number], b: SpecialMenuTreeNode['children'][number]) => number
-}
-
-interface SpecialMenuTreeNode {
-  groupKey: string
-  groupLabel: string
-  children: {
-    menuId: `i_${number}`
-    menu: NotebookMenu
-    subLabel: string
-  }[]
-}
-
-/** 特殊配方一级分类定义 */
-const specialGroupDefs: SpecialGroupDef[] = [
-  {
-    groupKey: 'furnishing',
-    labelKey: 'recipe.notebookgroup.group_furnishing',
-    snidRange: [
-      SpecialNotebookId.furn_inout,
-      SpecialNotebookId.furn_outdoor,
-      SpecialNotebookId.furn_furnishing,
-      SpecialNotebookId.furn_tableOrFloor,
-      SpecialNotebookId.furn_tableTop,
-      SpecialNotebookId.furn_wall,
-    ],
-  },
-  {
-    groupKey: 'collectables',
-    labelKey: 'recipe.notebookgroup.collectable',
-    match: (id: number) => (id >= 1050 && id < 2000) || id === SpecialNotebookId.collectables,
-    sortChildren: (a, b) => b.menu.id - a.menu.id, // 按制作等级从高到低排序 (91-100, 81-90, 71-80, 61-70, 50-60，预留 101-110 等)
-  },
-  {
-    groupKey: 'jobQuest',
-    labelKey: 'recipe.notebookgroup.group_jobQuest',
-    snidRange: [
-      SpecialNotebookId.jobQuest_wachumeqimeqi,
-      SpecialNotebookId.jobQuest_studium,
-      SpecialNotebookId.jobQuest_crystarium,
-    ],
-  },
-  {
-    groupKey: 'sideQuest',
-    labelKey: 'recipe.notebookgroup.group_sideQuest',
-    snidRange: [
-      SpecialNotebookId.sideQuest_skysteel,
-      SpecialNotebookId.sideQuest_splendorous,
-      SpecialNotebookId.sideQuest_ishgardRestoration,
-      SpecialNotebookId.sideQuest_other,
-    ],
-  },
-  {
-    groupKey: 'other',
-    labelKey: 'recipe.notebookgroup.other',
-    snidRange: [SpecialNotebookId.other],
-  },
-]
-
-/**
- * 获取收藏品配方的等级区间
- * @param clv 配方制作等级
- * @returns minLv, maxLv, name ('91-100', '50-60' 等)
- */
-const getCollectableLevelRange = (clv: number) => {
-  const maxLv = Math.max(60, Math.ceil(clv / 10) * 10)
-  const minLv = maxLv === 60 ? 50 : maxLv - 9
-  return {
-    minLv,
-    maxLv,
-    name: `${minLv}-${maxLv}`,
-  }
-}
-
+// #region notebook data structure（模块级缓存索引，由 useNotebookIndex 提供）
 /** 制作笔记排序规则（抽离为独立基础类型 computed，避免 userConfig 其他字段变动误触发配方分组重算） */
 const notebookSortBy = computed(() => store.userConfig.notebook_item_sortby || 'recipeOrder')
 
-/** 构建全量制作笔记原始分组（仅在物品/界面语言变更时重建，与排序规则解耦） */
-const rawNotebookGroups = computed(() => {
-  const groups: Record<number, NotebookGroup> = {}
-  const srbItemCache = new Map<number, ItemInfo>()
-  const getCachedSrbItem = (srbId: number) => {
-    let cached = srbItemCache.get(srbId)
-    if (!cached) {
-      cached = markRaw(getItemInfo(srbId))
-      srbItemCache.set(srbId, cached)
-    }
-    return cached
-  }
-
-  Object.values(XivUnpackedRecipes).forEach(recipe => {
-    const item = markRaw(getItemInfo(recipe.target))
-    if (!recipe.job && recipe.job !== 0) return
-    const job = recipe.job + 8
-
-    groups[job] ??= {
-      job,
-      menus: {
-        common: {},
-        special: {},
-        master: {}
-      }
-    }
-    const group = groups[job]
-
-    const snid = SpecialNotebookId
-
-    // * 秘籍
-    if (recipe.srb) {
-      const srbInfo = XivSrbMap[recipe.srb]
-      const menu = group.menus.master
-      const srb = recipe.srb
-      const srbItem = getCachedSrbItem(srb)
-      if (srbInfo) {
-        const id = srbInfo.id
-        menu[`i_${id}`] ??= { id, name: srbInfo[`name_${itemLanguage.value}`], contentGroups: {} }
-        menu[`i_${id}`].contentGroups[0] ??= { id: 0, name: srbItem[`name_${itemLanguage.value}`], items: [] }
-        menu[`i_${id}`].contentGroups[0].items.push(item)
-      } else {
-        const id = 0
-        menu[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.other_master_recipes'), contentGroups: {} }
-        menu[`i_${id}`].contentGroups[srb] ??= { id: srb, name: srbItem[`name_${itemLanguage.value}`], items: [] }
-        menu[`i_${id}`].contentGroups[srb].items.push(item)
-      }
-    }
-
-    // * 特殊
-    else if (item.isFurnishing) {
-      switch (item.uiTypeId) {
-        default: {
-          const id = snid.furn_inout
-          group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.furn_inout'), contentGroups: {} }
-          group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-          group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-          break
-        }
-        case /*庭具*/76: {
-          const id = snid.furn_outdoor
-          group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.furn_outdoor'), contentGroups: {} }
-          group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-          group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-          break
-        }
-        case /*家具*/57: {
-          const id = snid.furn_furnishing
-          group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.furn_furnishing'), contentGroups: {} }
-          group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-          group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-          break
-        }
-        case /*桌台*/77:
-        case /*地毯*/80: {
-          const id = snid.furn_tableOrFloor
-          group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.furn_tableOrFloor'), contentGroups: {} }
-          group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-          group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-          break
-        }
-        case /*桌上*/78: {
-          const id = snid.furn_tableTop
-          group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.furn_tableTop'), contentGroups: {} }
-          group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-          group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-          break
-        }
-        case /*壁挂*/79: {
-          const id = snid.furn_wall
-          group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.furn_wall'), contentGroups: {} }
-          group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-          group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-          break
-        }
-      }
-    } else if (item.id >= 43887 && item.id <= 43898) {
-      const id = snid.jobQuest_wachumeqimeqi
-      group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.jobQuest_wachumeqimeqi'), contentGroups: {} }
-      group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-      group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-    } else if (item.id >= 35588 && item.id <= 35599) {
-      const id = snid.jobQuest_studium
-      group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.jobQuest_studium'), contentGroups: {} }
-      group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-      group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-    } else if (item.id >= 27232 && item.id <= 27251) {
-      const id = snid.jobQuest_crystarium
-      group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.jobQuest_crystarium'), contentGroups: {} }
-      group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-      group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-    } else if (
-      (item.id >= 29645 && item.id <= 29660)
-      || (item.id >= 31101 && item.id <= 31116)
-      || (item.id >= 31750 && item.id <= 31757)
-    ) {
-      const id = snid.sideQuest_skysteel
-      group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.sideQuest_skysteel'), contentGroups: {} }
-      group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-      group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-    } else if (item.collectable) {
-      if (item.collectInfo || item.name_zh.startsWith('收藏用')) {
-        const { name, maxLv } = getCollectableLevelRange(recipe.clv)
-        const id = 1000 + maxLv
-        group.menus.special[`i_${id}`] ??= {
-          id,
-          name: `${t('recipe.notebookgroup.collectable')}：${name}`,
-          contentGroups: {},
-        }
-        group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-        group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-      } else if (item.name_zh.includes('重建用')) {
-        const id = snid.sideQuest_ishgardRestoration
-        group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.sideQuest_ishgardRestoration'), contentGroups: {} }
-        group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-        group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-      } /*else if (item.name_zh.includes('改良用')) {
-        const id = snid.sideQuest_skysteel
-        group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.skysteel'), contentGroups: {} }
-        group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-        group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-      } */else if (item.name_zh.startsWith('面向收藏家的')) {
-        const id = snid.sideQuest_splendorous
-        group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.splendorous'), contentGroups: {} }
-        group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-        group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-      } else {
-        const id = snid.other // 未归类收藏品，版本更新时需要处理
-        group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.collectable_other'), contentGroups: {} }
-        group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-        group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-      }
-    } else if (
-      item.name_zh.endsWith('（复制品）') && (
-        item.name_zh.includes('空贼') || item.name_zh.includes('空鼠')
-      )
-    ) {
-      const id = snid.sideQuest_other
-      group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.sideQuest_other'), contentGroups: {} }
-      group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-      group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-    } else if (
-      item.uiTypeId === /*染剂*/55
-      || item.name_zh.endsWith('头花')
-      || (item.id >= 21926 && item.id <= 21934) // 郁金香腕带
-      || (item.id >= 38560 && item.id <= 38568) // 香豌豆花项链
-      || (item.id >= 47941 && item.id <= 47949) // 叶子花耳环
-      || (item.id >= 47212 && item.id <= 47222) // 大季花花环
-      || (item.id >= 51199 && item.id <= 51207) // 矢车菊手链
-    ) {
-      const id = snid.other
-      group.menus.special[`i_${id}`] ??= { id, name: t('recipe.notebookgroup.other'), contentGroups: {} }
-      group.menus.special[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-      group.menus.special[`i_${id}`].contentGroups[0].items.push(item)
-    }
-
-    // * 普通（分级）
-    else {
-      const minLv = Math.floor(recipe.clv / 5) * 5 + (recipe.clv % 5 === 0 ? -4 : 1)
-      const maxLv = minLv + 4
-      const id = minLv
-      group.menus.common[`i_${id}`] ??= { id, name: `${minLv}-${maxLv}`, contentGroups: {} }
-      group.menus.common[`i_${id}`].contentGroups[0] ??= { id: 0, items: [] }
-      group.menus.common[`i_${id}`].contentGroups[0].items.push(item)
-    }
-  })
-
-  Object.values(groups).forEach(group => {
-    group.menus.common = sortRecord(group.menus.common, true)
-    group.menus.special = sortRecord(group.menus.special)
-    group.menus.master = sortRecord(group.menus.master, true)
-  })
-  return groups
-})
-
-/** 按当前排序规则生成已排序的制作笔记分组（切换排序规则时无需重新构建 1w+ 物品信息） */
-const sortMenuRecordItems = (
-  menus: Record<`i_${number}`, NotebookMenu>,
-  sortBy: "recipeOrder" | "recipeOrderSearch" | "itemId"
-) => {
-  const sortedMenus: Record<`i_${number}`, NotebookMenu> = {}
-  for (const [key, menu] of Object.entries(menus)) {
-    const sortedContentGroups: NotebookMenu['contentGroups'] = {}
-    for (const [cgKey, cg] of Object.entries(menu.contentGroups)) {
-      sortedContentGroups[Number(cgKey)] = {
-        ...cg,
-        items: sortItems([...cg.items], sortBy),
-      }
-    }
-    sortedMenus[key as `i_${number}`] = {
-      ...menu,
-      contentGroups: sortedContentGroups,
-    }
-  }
-  return sortedMenus
-}
-
-const notebookGroups = computed(() => {
-  const sortBy = notebookSortBy.value
-  const sortedGroups: Record<number, NotebookGroup> = {}
-  for (const [jobKey, group] of Object.entries(rawNotebookGroups.value)) {
-    sortedGroups[Number(jobKey)] = {
-      job: group.job,
-      menus: {
-        common: sortMenuRecordItems(group.menus.common, sortBy),
-        special: sortMenuRecordItems(group.menus.special, sortBy),
-        master: sortMenuRecordItems(group.menus.master, sortBy),
-      },
-    }
-  }
-  return sortedGroups
-})
+const { notebookGroups } = useNotebookIndex(uiLanguage, itemLanguage, notebookSortBy, t)
 
 const currGroup = computed(() => notebookGroups.value[props.selectedJob])
 const currMenus = computed(() => currGroup.value?.menus?.[props.selectedMenu] ?? {})
@@ -713,21 +352,6 @@ watch(isSearchMode, (val) => {
   }
 })
 
-const matchItem = (item: ItemInfo, pattern: string) => {
-  const p = pattern.trim().toLowerCase()
-  if (!p) return false
-  const availableKeywords = [item.name_zh, item.name_en, item.name_ja]
-  for (const keyword of availableKeywords) {
-    if (keyword?.toLowerCase().includes(p)) {
-      return true
-    }
-  }
-  if (item.id.toString() === p) return true
-  if (item.itemLevel.toString() === p) return true
-  if (item.patch === p) return true
-  return false
-}
-
 /**
  * 尝试将版本字符串解析为数字
  * 版本号如 7.0、7.05、7.1 等可以解析为标准浮点数
@@ -765,17 +389,7 @@ const resolveMaterialItemId = (rawMaterialName: string): number | undefined => {
     }
   }
   if (!itemId) {
-    const lower = trimmedName.toLowerCase()
-    for (const item of Object.values(XivUnpackedItems)) {
-      if (
-        item.name[0]?.toLowerCase() === lower ||
-        item.name[1]?.toLowerCase() === lower ||
-        item.name[2]?.toLowerCase() === lower
-      ) {
-        itemId = item.id
-        break
-      }
-    }
+    itemId = getItemNameLowerRevertMap().get(trimmedName.toLowerCase())
   }
   return itemId
 }
@@ -953,15 +567,28 @@ const getItemMatcher = (trimmed: string): ((item: ItemInfo) => boolean) | null =
       NAIVE_UI_MESSAGE.error(t('workflow.notebook_search.error_material_id_too_small'))
       return null
     }
-    return (item: ItemInfo) => {
-      const matchMaterial = item.craftRequires?.some(req => req.id === itemId)
-      const matchCrystal = item.craftRequireCrystals?.some(req => req.id === itemId)
-      return Boolean(matchMaterial || matchCrystal)
+    const matchedTargetIds = getMaterialReverseRecipeMap().get(itemId)
+    if (!matchedTargetIds?.size) {
+      return () => false
     }
+    return (item: ItemInfo) => matchedTargetIds.has(item.id)
   }
 
-  // 5. 普通搜索
-  return (item: ItemInfo) => matchItem(item, trimmed)
+  // 5. 普通搜索（预归一化查询词，避免对 1w+ 物品重复 trim / toLowerCase）
+  const p = trimmed.toLowerCase()
+  return (item: ItemInfo) => {
+    if (
+      item.name_zh?.toLowerCase().includes(p)
+      || item.name_en?.toLowerCase().includes(p)
+      || item.name_ja?.toLowerCase().includes(p)
+    ) {
+      return true
+    }
+    if (String(item.id) === p) return true
+    if (String(item.itemLevel) === p) return true
+    if (item.patch === p) return true
+    return false
+  }
 }
 
 /**
@@ -1210,40 +837,39 @@ const searchByMaterial = (itemOrId: ItemInfo | number) => {
   }
 
   const targetItemId = itemInfo.id
+  const matchedTargetIds = getMaterialReverseRecipeMap().get(targetItemId)
   const itemName = itemInfo[`name_${itemLanguage.value}`] || itemInfo.name_zh
   const prefix = t('workflow.notebook_search.material_history_prefix')
   const historyLabel = `@${prefix}:${itemName}`
 
   const results: SearchGroupResult[] = []
-  const menuTypes: ('common' | 'special' | 'master')[] = ['common', 'special', 'master']
+  if (matchedTargetIds?.size) {
+    const menuTypes: ('common' | 'special' | 'master')[] = ['common', 'special', 'master']
 
-  Object.values(notebookGroups.value).forEach(group => {
-    const job = group.job
-    const jobName = XivJobs[job]?.[`job_name_${itemLanguage.value}`] || XivJobs[job]?.job_name_zh || ''
+    Object.values(notebookGroups.value).forEach(group => {
+      const job = group.job
+      const jobName = XivJobs[job]?.[`job_name_${itemLanguage.value}`] || XivJobs[job]?.job_name_zh || ''
 
-    menuTypes.forEach(menuType => {
-      const menus = group.menus[menuType]
-      Object.values(menus).forEach(menu => {
-        Object.values(menu.contentGroups).forEach(cg => {
-          const matched = cg.items.filter(item => {
-            const matchMaterial = item.craftRequires?.some(req => req.id === targetItemId)
-            const matchCrystal = item.craftRequireCrystals?.some(req => req.id === targetItemId)
-            return matchMaterial || matchCrystal
+      menuTypes.forEach(menuType => {
+        const menus = group.menus[menuType]
+        Object.values(menus).forEach(menu => {
+          Object.values(menu.contentGroups).forEach(cg => {
+            const matched = cg.items.filter(item => matchedTargetIds.has(item.id))
+            if (matched.length > 0) {
+              const groupLabel = cg.name && cg.name !== menu.name
+                ? `${jobName} / ${menu.name} / ${cg.name}`
+                : `${jobName} / ${menu.name}`
+              results.push({
+                groupKey: `${job}_${menuType}_${menu.id}_${cg.id}`,
+                groupLabel,
+                items: matched,
+              })
+            }
           })
-          if (matched.length > 0) {
-            const groupLabel = cg.name && cg.name !== menu.name
-              ? `${jobName} / ${menu.name} / ${cg.name}`
-              : `${jobName} / ${menu.name}`
-            results.push({
-              groupKey: `${job}_${menuType}_${menu.id}_${cg.id}`,
-              groupLabel,
-              items: matched,
-            })
-          }
         })
       })
     })
-  })
+  }
 
   const totalCount = results.reduce((sum, g) => sum + g.items.length, 0)
 
@@ -1863,21 +1489,15 @@ const handleActionButtonsChange = (val: (string | number)[]) => {
 // #endregion
 // #endregion
 
-// #region item context menu
+// #region item context menu（复用全局单例右键菜单）
 const activeContextItem = ref<ItemInfo | null>(null)
+const { showDropdown: notebookDropdownShow } = useGlobalItemContextMenuState()
 const {
-  showDropdown: notebookDropdownShow,
-  hasOpenedDropdown: notebookDropdownMounted,
-  dropdownX: notebookDropdownX,
-  dropdownY: notebookDropdownY,
-  dropdownOptions: notebookDropdownOptions,
   handleContextMenu: _notebookHandleContextMenu,
-  handleSelect: notebookHandleSelect,
-  onClickOutside: notebookOnClickOutside,
   handleTouchStart: _notebookHandleTouchStart,
   handleTouchMove: notebookHandleTouchMove,
   handleTouchEnd: notebookHandleTouchEnd,
-} = useItemContextMenu(
+} = useItemContextMenuTrigger(
   () => activeContextItem.value ?? ({} as ItemInfo),
 )
 const handleNotebookItemContextMenu = (e: MouseEvent, item: ItemInfo) => {
@@ -2916,18 +2536,6 @@ defineExpose({
             </div>
           </n-scrollbar>
         </div>
-        <n-dropdown
-          v-if="notebookDropdownMounted"
-          size="small"
-          placement="bottom-start"
-          trigger="manual"
-          :x="notebookDropdownX"
-          :y="notebookDropdownY"
-          :options="notebookDropdownOptions"
-          :show="notebookDropdownShow"
-          :on-clickoutside="notebookOnClickOutside"
-          @select="notebookHandleSelect"
-        />
         <div v-if="!isMobile" class="w-1/2 pl-2" style="border-left: 1px solid var(--color-border);">
           <NotebookRecipeDetail
             :item="currSelectedItem"

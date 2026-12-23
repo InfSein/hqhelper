@@ -36,24 +36,25 @@ import {
 } from '@vicons/material'
 import HqLogo from './HqLogo.vue'
 import AccountView from './AccountView.vue'
-import ModalDonate from '@/components/modals/ModalDonate.vue'
-import ModalAboutApp from '@/components/modals/ModalAboutApp.vue'
-import ModalContactUs from '@/components/modals/ModalContactUs.vue'
-import ModalInventory from '@/components/modals/ModalInventory.vue'
-import ModalChangeLogs from '@/components/modals/ModalChangeLogs.vue'
-import ModalPreferences from '@/components/modals/ModalPreferences.vue'
-import ModalEtTool from '@/components/modals/ModalEtTool.vue'
 import router from '@/router'
 import { useStore } from '@/store'
 import useConfig from '@/composables/useConfig'
 import { useLocale } from '@/composables/useLocale'
 import { useDialog } from '@/composables/useDialog'
 import { useAppModals } from '@/composables/useAppModals'
+import { useLazyMount } from '@/composables/useLazyMount'
 import useUiTools from '@/composables/useUiTools'
 import { useEorzeaTime } from '@/composables/useEorzeaTime'
 import { useResponsive } from '@/composables/useResponsive'
 import AppStatus from '@/constants/app'
 import { checkAppUpdates, visitUrl } from '@/tools'
+
+const ModalDonate = defineAsyncComponent(() => import('@/components/modals/ModalDonate.vue'))
+const ModalAboutApp = defineAsyncComponent(() => import('@/components/modals/ModalAboutApp.vue'))
+const ModalContactUs = defineAsyncComponent(() => import('@/components/modals/ModalContactUs.vue'))
+const ModalInventory = defineAsyncComponent(() => import('@/components/modals/ModalInventory.vue'))
+const ModalChangeLogs = defineAsyncComponent(() => import('@/components/modals/ModalChangeLogs.vue'))
+const ModalEtTool = defineAsyncComponent(() => import('@/components/modals/ModalEtTool.vue'))
 
 const store = useStore()
 const { theme, switchTheme } = useConfig()
@@ -63,7 +64,7 @@ const { renderIcon, optionsRenderer } = useUiTools()
 const { t, currentLocale: locale } = useLocale()
 const { isMobile } = useResponsive()
 const { currentET } = useEorzeaTime()
-const { displayCheckUpdatesModal, displayFeedbackModal } = useAppModals()
+const { displayCheckUpdatesModal, displayFeedbackModal, displayPreferencesModal } = useAppModals()
 
 const isChina = computed(() => locale.value === 'zh')
 const useDesktopUi = computed(() => {
@@ -97,15 +98,19 @@ const versionTooltip = computed(() => {
 const showMenus = ref(false)
 const menuDropdownVisiGroup = ref([false, false, false, false, false, false])
 
-const showPreferencesModal = ref(false)
-const preferenceModalShowUpOnly = ref(false)
-const preferenceModalShowFpOnly = ref(false)
 const showInventoryModal = ref(false)
 const showAboutAppModal = ref(false)
 const showContactModal = ref(false)
 const showChangeLogsModal = ref(false)
 const showDonateModal = ref(false)
 const showEtToolModal = ref(false)
+
+const mountedInventoryModal = useLazyMount(showInventoryModal)
+const mountedAboutAppModal = useLazyMount(showAboutAppModal)
+const mountedContactModal = useLazyMount(showContactModal)
+const mountedChangeLogsModal = useLazyMount(showChangeLogsModal)
+const mountedDonateModal = useLazyMount(showDonateModal)
+const mountedEtToolModal = useLazyMount(showEtToolModal)
 
 interface MyMenuItem {
   key: string
@@ -302,12 +307,10 @@ const menuData = computed(() => {
           icon: SettingsSharp,
           description: t('appheader.menu.tooltip.user_preference'),
           click: () => {
-            showPreferencesModal.value = true
+            displayPreferencesModal()
           },
           mobileClick: () => {
-            preferenceModalShowUpOnly.value = true
-            preferenceModalShowFpOnly.value = false
-            showPreferencesModal.value = true
+            displayPreferencesModal({ appShowUp: true, appShowFp: false })
           }
         },
         {
@@ -316,9 +319,7 @@ const menuData = computed(() => {
           icon: SettingsSuggestFilled,
           hide: !isMobile.value,
           mobileClick: () => {
-            preferenceModalShowUpOnly.value = false
-            preferenceModalShowFpOnly.value = true
-            showPreferencesModal.value = true
+            displayPreferencesModal({ appShowUp: false, appShowFp: true })
           }
         },
         {
@@ -930,17 +931,12 @@ const handleSwitchHomePage = (target: 'hqwb' | 'workflow') => {
       </n-drawer-content>
     </n-drawer>
 
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      :app-show-up="preferenceModalShowUpOnly"
-      :app-show-fp="preferenceModalShowFpOnly"
-    />
-    <ModalInventory v-model:show="showInventoryModal" />
-    <ModalAboutApp v-model:show="showAboutAppModal" />
-    <ModalContactUs v-model:show="showContactModal" />
-    <ModalChangeLogs v-model:show="showChangeLogsModal" />
-    <ModalDonate v-model:show="showDonateModal" />
-    <ModalEtTool v-model:show="showEtToolModal" />
+    <ModalInventory v-if="mountedInventoryModal" v-model:show="showInventoryModal" />
+    <ModalAboutApp v-if="mountedAboutAppModal" v-model:show="showAboutAppModal" />
+    <ModalContactUs v-if="mountedContactModal" v-model:show="showContactModal" />
+    <ModalChangeLogs v-if="mountedChangeLogsModal" v-model:show="showChangeLogsModal" />
+    <ModalDonate v-if="mountedDonateModal" v-model:show="showDonateModal" />
+    <ModalEtTool v-if="mountedEtToolModal" v-model:show="showEtToolModal" />
   </div>
 </template>
 

@@ -329,13 +329,17 @@ npm run lint
   - `funcConfig` — 功能设置（各功能页的具体参数）
   - `cloudConfig` — 云同步配置
   - `mainCache` — 主缓存
-- 每种配置都有 `set/reload/update` 三个 action
-- 存储到 localStorage，通过 `fixXxxConfig()` 函数保证向后兼容
+- 每种配置都有 `set/reload/update` 三个 action（`update*` 走原地更新 + 统一防抖持久化；`set*` 用于导入/重置并立即落盘）
+- 轻量配置存储在 `localStorage`，大体积易失价格缓存（`cache_item_prices` / `cache_item_price_histories`）由 `src/utils/price-cache.idb.ts` 异步存入 IndexedDB，启动时自动平滑迁移旧缓存
+- 各页面工作状态持久化统一使用 `usePersistentWorkState()`，避免重复编写深度监听
+- 通过 `fixXxxConfig()` 函数保证向后兼容
 
-### 跨组件通信
+### 跨组件通信与全局单例
 
 - `provide/inject` 用于父→子深层传递（如 `appForceUpdate`）
-- 全局弹窗通过 `useAppModals()` composable 控制
+- 全局弹窗（含 `ModalPreferences`）通过 `useAppModals()` 统一调度，所有异步弹窗配合 `useLazyMount()` 延迟至首次打开再挂载
+- 物品右键菜单通过全局单例 `GlobalItemContextMenu` + `useItemContextMenuTrigger()` 驱动，避免列表每行重复挂载菜单实例
+- 物品信息只读查询优先使用 `getItemBaseInfo()`（缓存零分配），需要独立修改 `amount` 时使用 `getItemInfo(id, amount)`
 
 ---
 
@@ -358,6 +362,9 @@ npm run lint
 - 新增类型定义放在 `src/types/` 下对应子目录
 - 配置项新增字段需同步更新 `fixXxxConfig()` 函数
 - 代码注释用中文或英文均可
+- 新增异步弹窗时统一配合 `useLazyMount()`，避免首屏提前下载和挂载未打开的弹窗
+- 偏好设置弹窗统一通过 `useAppModals().displayPreferencesModal()` 唤起，不要在页面或子弹窗中重复引入 `ModalPreferences`
+- 不要直接修改 `src/assets/data/unpacks/*.json` 源解包文件结构；构建期压缩/分片编码统一维护在 `vite/split-game-data.ts`
 - 不要直接修改 `auto-imports.d.ts` 和 `components.d.ts`（它们由插件自动生成）
 
 ### 避免

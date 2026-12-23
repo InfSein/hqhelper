@@ -7,7 +7,7 @@ import XivFARImage from '@/components/ui/XivFARImage.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useResponsive } from '@/composables/useResponsive'
-import { useItemContextMenu } from '@/composables/useItemContextMenu'
+import { useItemContextMenuTrigger } from '@/composables/useGlobalItemContextMenu'
 import { useItemLocale } from '@/composables/useItemLocale'
 import type { ItemInfo } from '@/types/item'
 
@@ -47,26 +47,17 @@ const switcherTip = computed(() => {
   ].join('\r\n')
 })
 
-// #region 右键菜单相关
-
+// #region 右键菜单相关（委托全局单例菜单）
 const {
-  showDropdown,
-  hasOpenedDropdown,
-  dropdownX,
-  dropdownY,
-  dropdownOptions,
   handleCopy,
   handleContextMenu,
-  handleSelect,
-  onClickOutside,
   handleTouchStart,
   handleTouchMove,
   handleTouchEnd,
-} = useItemContextMenu(
+} = useItemContextMenuTrigger(
   () => props.itemInfo,
   () => props.containerId,
 )
-
 // #endregion
 
 const popTrigger = computed(() => {
@@ -143,18 +134,6 @@ const handleItemIconClick = async () => {
       </div>
       <div class="sub text-sub">{{ getItemSubName(itemInfo) }}</div>
     </div>
-    <n-dropdown
-      v-if="hasOpenedDropdown"
-      size="small"
-      placement="bottom-start"
-      trigger="manual"
-      :x="dropdownX"
-      :y="dropdownY"
-      :options="dropdownOptions"
-      :show="showDropdown"
-      :on-clickoutside="onClickOutside"
-      @select="handleSelect"
-    />
   </div>
 </template>
 

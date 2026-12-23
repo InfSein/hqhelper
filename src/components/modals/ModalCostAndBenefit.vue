@@ -2,7 +2,6 @@
 import {
   AttachMoneyOutlined,
 } from '@vicons/material'
-import ModalPreferences from './ModalPreferences.vue'
 import HelpButton from '@/components/ui/HelpButton.vue'
 import TooltipText from '@/components/ui/TooltipText.vue'
 import ItemPriceTable from '@/components/item/ItemPriceTable.vue'
@@ -17,7 +16,7 @@ const store = useStore()
 const { t } = useLocale()
 const { isMobile } = useResponsive()
 const { calCostAndBenefit } = useItemPrice()
-const { showItemPriceDetail } = useAppModals()
+const { showItemPriceDetail, displayPreferencesModal } = useAppModals()
 
 const modalId = 'modal-cost-and-benefits'
 
@@ -57,11 +56,34 @@ const handlePriceSave = (itemId: number, price: number) => {
   store.updateFuncConfig()
 }
 
+let lastCostAndBenefit = {
+  updateRequired: false,
+  itemsCost: {},
+  itemsBenefit: {},
+  costInfo: '0',
+  benefitInfo: '0',
+  isCostPartial: false,
+  isBenefitPartial: false,
+}
 const costAndBenefit = computed(() => {
-  return calCostAndBenefit(props.costItems, props.benefitItems)
+  // 弹窗关闭时复用上次结果，避免关闭过渡动画期间数值闪变为 0，同时避免后台空转重算
+  if (!showModal.value) {
+    return lastCostAndBenefit
+  }
+  lastCostAndBenefit = calCostAndBenefit(props.costItems, props.benefitItems)
+  return lastCostAndBenefit
 })
 
+let lastCustomCostAndBenefit = {
+  costInfo: '0',
+  benefitInfo: '0',
+  isCostPartial: false,
+  isBenefitPartial: false,
+}
 const customCostAndBenefit = computed(() => {
+  if (!showModal.value || !customPriceMode.value) {
+    return lastCustomCostAndBenefit
+  }
   const calcTotal = (items: ItemInfo[], type: 'NQ' | 'HQ') => {
     let total = 0
 
@@ -96,12 +118,13 @@ const customCostAndBenefit = computed(() => {
     benefitInfo = Math.floor(netTotal).toLocaleString()
   }
 
-  return {
+  lastCustomCostAndBenefit = {
     costInfo: costRes.total,
     benefitInfo,
     isCostPartial: costRes.partial,
     isBenefitPartial: benefitRes.partial,
   }
+  return lastCustomCostAndBenefit
 })
 
 const costInfo = computed(() => {
@@ -139,9 +162,8 @@ const showItemDetails = computed(() => {
   return store.funcConfig.costandbenefit_show_item_details
 })
 
-const showPreferencesModal = ref(false)
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'cost_benefit', appShowFp: true })
 }
 
 const handleShowItemPriceDetail = () => {
@@ -283,12 +305,6 @@ const handleShowItemPriceDetail = () => {
         />
       </GroupBox>
     </div>
-
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="cost_benefit"
-      app-show-fp
-    />
   </MyModal>
 </template>
 

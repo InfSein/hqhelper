@@ -16,13 +16,13 @@ import useUiTools from '@/composables/useUiTools'
 import { useAppMode } from '@/composables/useAppMode'
 import { useEorzeaTime } from '@/composables/useEorzeaTime'
 import { useResponsive } from '@/composables/useResponsive'
+import { usePersistentWorkState } from '@/composables/usePersistentWorkState'
 import { XivJobs, type XivJob } from '@/assets/data'
 import { playAudio } from '@/tools'
 import type { ItemInfo, ItemGroup } from '@/types/item'
 import { getLimitedGatherings } from '@/tools/game'
 import {
   fixWorkState,
-  type WorkState,
   _VAR_GATHERCLOCK_MAX_STARRED,
   _VAR_GATHERCLOCK_MAX_SUBSCRIBED,
 } from '@/types/workstate/gatherclock'
@@ -44,7 +44,7 @@ const {
   uiLanguage, itemLanguage,
 } = useConfig()
 
-const workState = ref<WorkState>(fixWorkState())
+const workState = usePersistentWorkState('gatherclock_cache_work_state', fixWorkState)
 const starItems = computed(() => workState.value.starItems)
 const subscribedItems = computed(() => workState.value.subscribedItems)
 const starIdSet = computed(() => new Set(starItems.value))
@@ -277,46 +277,46 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   }
 }
 
-const alarmedET = ref<number>(0)
-const alarmInterval = ref<number | undefined>(undefined)
+const alarmedET = ref<number>(currentET.value.hour)
+
+const checkAndTriggerAlarm = (currentHour: number) => {
+  if (
+    currentHour !== alarmedET.value
+    && workState.value.subscribedItems?.length
+    && workState.value.notifyMode !== 'none'
+  ) {
+    const itemsNeedAlarm : ItemInfo[] = []
+    workState.value.subscribedItems.forEach(itemId => {
+      const itemInfo = limitedGatheringsMap.value.allItems[itemId]
+      if (!itemInfo) return
+      let needAlarm = false
+      if (itemInfo.gatherInfo?.timeLimitInfo?.length) {
+        itemInfo.gatherInfo.timeLimitInfo.forEach(timeLimitInfo => {
+          needAlarm = needAlarm || Number(timeLimitInfo.start.split(':')[0]) === currentHour
+        })
+      }
+      if (needAlarm) {
+        itemsNeedAlarm.push(itemInfo)
+      }
+    })
+    handleNotify(itemsNeedAlarm)
+  }
+  alarmedET.value = currentHour
+}
+
+watch(
+  () => currentET.value.hour,
+  (hour) => {
+    checkAndTriggerAlarm(hour)
+  },
+)
+
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeydown)
   handleRouteItem()
-  if (alarmInterval.value === undefined) {
-    alarmInterval.value = setInterval(() => {
-      // 根据当前ET判断是否需要提醒
-      // 浏览器性能限制，最小化之后执行间隔会变长，所以按ET的小时数来判断是否需要提醒
-      const _CurrentET = currentET.value.hour
-      if (
-        _CurrentET !== alarmedET.value
-        && workState.value.subscribedItems?.length
-        && workState.value.notifyMode !== 'none'
-      ) {
-        const itemsNeedAlarm : ItemInfo[] = []
-        workState.value.subscribedItems.forEach(itemId => {
-          const itemInfo = limitedGatheringsMap.value.allItems[itemId]
-          if (!itemInfo) return
-          let needAlarm = false
-          if (itemInfo.gatherInfo?.timeLimitInfo?.length) {
-            itemInfo.gatherInfo.timeLimitInfo.forEach(timeLimitInfo => {
-              needAlarm = needAlarm || Number(timeLimitInfo.start.split(':')[0]) === _CurrentET
-            })
-          }
-          if (needAlarm) {
-            itemsNeedAlarm.push(itemInfo)
-          }
-        })
-        handleNotify(itemsNeedAlarm)
-      }
-      alarmedET.value = _CurrentET
-    }, 500) // 页面最小化时，浏览器会把1s以上的间隔延长，导致错过ET更新
-  }
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
-  if (alarmInterval.value !== undefined) {
-    clearInterval(alarmInterval.value)
-  }
   if (customAudioUrl.value) {
     URL.revokeObjectURL(customAudioUrl.value)
   }
@@ -391,29 +391,6 @@ const handleNotify = (itemsNeedAlarm: ItemInfo[]) => {
       console.error('Failed to send Bark notification:', err)
     }
   }
-}
-
-const disable_workstate_cache = store.userConfig.disable_workstate_cache ?? false
-if (!disable_workstate_cache) {
-  const cachedWorkState = store.userConfig.gatherclock_cache_work_state
-  if (cachedWorkState && JSON.stringify(cachedWorkState).length > 2) {
-    workState.value = fixWorkState(cachedWorkState)
-  }
-
-  // todo - 留意性能：深度侦听需要遍历被侦听对象中的所有嵌套的属性，当用于大型数据结构时，开销很大
-  watch(workState, async () => {
-    if (workState.value) {
-      try {
-        await Promise.resolve()
-        store.userConfig.gatherclock_cache_work_state = workState.value
-        store.updateUserConfig()
-      } catch (error) {
-        console.error('Error handling workState change:', error)
-      }
-    } else {
-      console.warn('workState or userConfig is not defined')
-    }
-  }, {deep: true})
 }
 
 // 响应外部（如右键菜单）对采集时钟收藏/订阅状态的修改

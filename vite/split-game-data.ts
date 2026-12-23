@@ -13,14 +13,62 @@ const RECIPES_SHARD_COUNT = 2
 const DESC_LANGS = ['ja', 'en', 'zh'] as const
 type DescLang = (typeof DESC_LANGS)[number]
 
+const KNOWN_ITEM_KEYS = new Set([
+  'id', 'name', 'desc', 'icon', 'ilv', 'elv', 'uc', 'sc', 'so',
+  'jobs', 'hqable', 'tradable', 'collectable', 'rarity', 'p',
+  'rids', 'bpm', 'apm', 'aa',
+])
+
+const KNOWN_RECIPE_KEYS = new Set([
+  'id', 'num', 'clv', 'star', 'target', 'rlv', 'job', 'yields',
+  'sp', 'qsable', 'hqable', 'thresholds', 'srb', 'materials', 'crystals',
+])
+
 interface RawItemEntry {
+  id: number
+  name: string[]
   desc?: unknown[]
+  icon: number
+  ilv: number
+  elv: number
+  uc: number
+  sc: number
+  so: number
+  jobs: number
+  hqable: boolean
+  tradable: boolean
+  collectable: boolean
+  rarity: number
+  p: string
+  rids: number[]
+  bpm: number[][]
+  apm: unknown[][]
+  aa?: number[]
+  [key: string]: unknown
+}
+
+interface RawRecipeEntry {
+  id: number
+  num: number
+  clv: number
+  star: number
+  target: number
+  rlv: number
+  job: number
+  yields: number
+  sp: number[]
+  qsable: boolean
+  hqable: boolean
+  thresholds: number[]
+  srb: number
+  materials: number[]
+  crystals: number[]
   [key: string]: unknown
 }
 
 interface ShardDescriptor {
   id: string
-  key: 'items' | 'recipes'
+  key: 'items' | 'recipes' | 'aux'
   index: number
   fileName: string
   source: string
@@ -34,8 +82,7 @@ interface DescDescriptor {
 }
 
 interface PreparedData {
-  itemsMtimeMs: number
-  recipesMtimeMs: number
+  mtimesKey: string
   coreHash: string
   descHash: string
   coreShards: ShardDescriptor[]
@@ -43,31 +90,108 @@ interface PreparedData {
   shardSourceById: Map<string, string>
 }
 
-/** 将任意 JSON 对象序列化为独立的 ES Module 源码，并转义行分隔符避免语法报错 */
-const toEsModuleSource = (obj: unknown): string => {
-  const json = JSON.stringify(obj)
+/**
+ * 将数据序列化为 `export default JSON.parse("...")` 形式的 ES Module：
+ * V8 解析 JSON.parse 字符串比解析同等大小的 JS 对象/数组字面量快约 1.5~2 倍，
+ * 且无需修改任何源 JSON 解包文件。
+ */
+const toFastJsonModuleSource = (obj: unknown): string => {
+  const rawJson = JSON.stringify(obj)
+  const quoted = JSON.stringify(rawJson)
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029')
-  return `export default ${json}\n`
+  return `export default JSON.parse(${quoted})\n`
 }
 
-/** 按键顺序均匀切分记录对象 */
-const splitRecordEvenly = <T>(record: Record<string, T>, shardCount: number): Record<string, T>[] => {
-  const keys = Object.keys(record)
-  const chunkSize = Math.ceil(keys.length / shardCount)
-  const shards: Record<string, T>[] = []
+/** 将单条物品编码为紧凑元组，剥离重复属性名与默认值，并无损保留未来可能新增的未知字段 */
+const encodeCompactItem = (id: number, entry: RawItemEntry): unknown[] => {
+  const flags = (entry.hqable ? 1 : 0)
+    | (entry.tradable ? 2 : 0)
+    | (entry.collectable ? 4 : 0)
 
-  for (let i = 0; i < shardCount; i++) {
-    const start = i * chunkSize
-    const end = Math.min(start + chunkSize, keys.length)
-    const shard: Record<string, T> = {}
-    for (let j = start; j < end; j++) {
-      const k = keys[j]
-      shard[k] = record[k]
+  let extra: Record<string, unknown> | undefined
+  for (const k in entry) {
+    if (!KNOWN_ITEM_KEYS.has(k)) {
+      extra ??= {}
+      extra[k] = entry[k]
     }
-    shards.push(shard)
   }
 
+  const tuple: unknown[] = [
+    id,
+    entry.name,
+    entry.icon,
+    entry.ilv,
+    entry.elv ?? 0,
+    entry.uc,
+    entry.sc,
+    entry.so,
+    entry.jobs,
+    flags,
+    entry.rarity,
+    entry.p || '',
+    entry.rids?.length ? entry.rids : 0,
+    entry.bpm?.length ? entry.bpm : 0,
+    entry.apm?.length ? entry.apm : 0,
+  ]
+
+  if (entry.aa?.length || extra) {
+    tuple.push(entry.aa?.length ? entry.aa : 0)
+  }
+  if (extra) {
+    tuple.push(extra)
+  }
+
+  // 裁掉尾部的 0 占位，进一步缩减体积
+  while (tuple.length > 12 && tuple[tuple.length - 1] === 0) {
+    tuple.pop()
+  }
+  return tuple
+}
+
+/** 将单条配方编码为紧凑元组，无损保留未知字段 */
+const encodeCompactRecipe = (id: number, entry: RawRecipeEntry): unknown[] => {
+  const flags = (entry.qsable ? 1 : 0) | (entry.hqable ? 2 : 0)
+
+  let extra: Record<string, unknown> | undefined
+  for (const k in entry) {
+    if (!KNOWN_RECIPE_KEYS.has(k)) {
+      extra ??= {}
+      extra[k] = entry[k]
+    }
+  }
+
+  const tuple: unknown[] = [
+    id,
+    entry.num,
+    entry.clv,
+    entry.star,
+    entry.target,
+    entry.rlv,
+    entry.job,
+    entry.yields,
+    entry.sp,
+    flags,
+    entry.thresholds,
+    entry.srb,
+    entry.materials,
+    entry.crystals,
+  ]
+  if (extra) {
+    tuple.push(extra)
+  }
+  return tuple
+}
+
+/** 按顺序均匀切分数组 */
+const splitArrayEvenly = <T>(arr: T[], shardCount: number): T[][] => {
+  const chunkSize = Math.ceil(arr.length / shardCount)
+  const shards: T[][] = []
+  for (let i = 0; i < shardCount; i++) {
+    const start = i * chunkSize
+    const end = Math.min(start + chunkSize, arr.length)
+    shards.push(arr.slice(start, end))
+  }
   return shards
 }
 
@@ -82,10 +206,11 @@ const computeShortHash = (chunks: string[], salt: string): string => {
 }
 
 /**
- * 构建期自动切分大体积游戏数据（items.json / recipes.json）的 Vite 插件。
- * - 不修改任何源 JSON 文件；
- * - 打包时自动将 items 中的 desc 剥离为按语言按需加载的分片；
- * - 核心数据切分为 4 个 items 分片 + 2 个 recipes 分片，以 asset 方式直接输出避免进入 modulepreload。
+ * 构建期自动切分与紧凑编码大体积游戏数据的 Vite 插件。
+ * - 绝不修改任何源 JSON 解包文件（便于上游维护与更新）；
+ * - 构建/开发期自动将 items.json 与 recipes.json 压缩为紧凑元组 + JSON.parse 分片；
+ * - 将 gil-shops / gathering-items / trade-map 迁出首屏入口包，纳入并行异步数据分片；
+ * - 将 items 中的 desc 剥离为按语言按需加载的独立分片。
  */
 export function splitGameDataPlugin(): Plugin {
   let rootDir = process.cwd()
@@ -96,56 +221,75 @@ export function splitGameDataPlugin(): Plugin {
   const getPreparedData = (): PreparedData => {
     const itemsPath = path.resolve(rootDir, 'src/assets/data/unpacks/items.json')
     const recipesPath = path.resolve(rootDir, 'src/assets/data/unpacks/recipes.json')
+    const gatheringPath = path.resolve(rootDir, 'src/assets/data/unpacks/gathering-items.json')
+    const tradeMapPath = path.resolve(rootDir, 'src/assets/data/unpacks/trade-map.json')
+    const gilShopsPath = path.resolve(rootDir, 'src/assets/data/unpacks/gil-shops.json')
 
-    const itemsStat = fs.statSync(itemsPath)
-    const recipesStat = fs.statSync(recipesPath)
+    const mtimesKey = [
+      fs.statSync(itemsPath).mtimeMs,
+      fs.statSync(recipesPath).mtimeMs,
+      fs.statSync(gatheringPath).mtimeMs,
+      fs.statSync(tradeMapPath).mtimeMs,
+      fs.statSync(gilShopsPath).mtimeMs,
+    ].join(':')
 
-    if (
-      cached &&
-      cached.itemsMtimeMs === itemsStat.mtimeMs &&
-      cached.recipesMtimeMs === recipesStat.mtimeMs
-    ) {
+    if (cached && cached.mtimesKey === mtimesKey) {
       return cached
     }
 
     const rawItems = JSON.parse(fs.readFileSync(itemsPath, 'utf8')) as Record<string, RawItemEntry>
-    const rawRecipes = JSON.parse(fs.readFileSync(recipesPath, 'utf8')) as Record<string, unknown>
+    const rawRecipes = JSON.parse(fs.readFileSync(recipesPath, 'utf8')) as Record<string, RawRecipeEntry>
+    const rawGathering = JSON.parse(fs.readFileSync(gatheringPath, 'utf8')) as Record<string, unknown>
+    const rawTradeMap = JSON.parse(fs.readFileSync(tradeMapPath, 'utf8')) as Record<string, unknown>
+    const rawGilShops = JSON.parse(fs.readFileSync(gilShopsPath, 'utf8')) as Record<string, unknown>
 
-    // 剥离 desc 字段，按语言提取非空描述映射表
-    const itemsCore: Record<string, Omit<RawItemEntry, 'desc'>> = {}
+    // 剥离 desc 并编码为紧凑物品元组数组
+    const compactItems: unknown[][] = []
     const descMaps: Record<DescLang, Record<string, string>> = {
       ja: {},
       en: {},
       zh: {},
     }
 
-    for (const [id, entry] of Object.entries(rawItems)) {
-      const { desc, ...rest } = entry
-      itemsCore[id] = rest
+    for (const [idStr, entry] of Object.entries(rawItems)) {
+      const id = Number(idStr)
+      compactItems.push(encodeCompactItem(id, entry))
 
+      const desc = entry.desc
       if (Array.isArray(desc)) {
         DESC_LANGS.forEach((lang, idx) => {
           const text = desc[idx]
           if (typeof text === 'string' && text.length > 0) {
-            descMaps[lang][id] = text
+            descMaps[lang][idStr] = text
           }
         })
       }
     }
 
-    const itemCoreBuckets = splitRecordEvenly(itemsCore, ITEMS_SHARD_COUNT)
-    const recipeBuckets = splitRecordEvenly(rawRecipes, RECIPES_SHARD_COUNT)
-
-    const itemSources = itemCoreBuckets.map(toEsModuleSource)
-    const recipeSources = recipeBuckets.map(toEsModuleSource)
-    const descSources: Record<DescLang, string> = {
-      ja: toEsModuleSource(descMaps.ja),
-      en: toEsModuleSource(descMaps.en),
-      zh: toEsModuleSource(descMaps.zh),
+    // 编码为紧凑配方元组数组
+    const compactRecipes: unknown[][] = []
+    for (const [idStr, entry] of Object.entries(rawRecipes)) {
+      compactRecipes.push(encodeCompactRecipe(Number(idStr), entry))
     }
 
-    const coreHash = computeShortHash([...itemSources, ...recipeSources], ':core-v1')
-    const descHash = computeShortHash([descSources.ja, descSources.en, descSources.zh], ':desc-v1')
+    const itemBuckets = splitArrayEvenly(compactItems, ITEMS_SHARD_COUNT)
+    const recipeBuckets = splitArrayEvenly(compactRecipes, RECIPES_SHARD_COUNT)
+
+    const itemSources = itemBuckets.map(toFastJsonModuleSource)
+    const recipeSources = recipeBuckets.map(toFastJsonModuleSource)
+    const auxSource = toFastJsonModuleSource({
+      gathering: rawGathering,
+      tradeMap: rawTradeMap,
+      gilShops: rawGilShops,
+    })
+    const descSources: Record<DescLang, string> = {
+      ja: toFastJsonModuleSource(descMaps.ja),
+      en: toFastJsonModuleSource(descMaps.en),
+      zh: toFastJsonModuleSource(descMaps.zh),
+    }
+
+    const coreHash = computeShortHash([...itemSources, ...recipeSources, auxSource], ':core-v2')
+    const descHash = computeShortHash([descSources.ja, descSources.en, descSources.zh], ':desc-v2')
 
     const shardSourceById = new Map<string, string>()
     const coreShards: ShardDescriptor[] = []
@@ -164,6 +308,13 @@ export function splitGameDataPlugin(): Plugin {
       coreShards.push({ id, key: 'recipes', index, fileName, source })
     })
 
+    {
+      const id = 'aux-0'
+      const fileName = `data-aux.${coreHash}.js`
+      shardSourceById.set(id, auxSource)
+      coreShards.push({ id, key: 'aux', index: 0, fileName, source: auxSource })
+    }
+
     const descShards = {} as Record<DescLang, DescDescriptor>
     for (const lang of DESC_LANGS) {
       const id = `desc-${lang}`
@@ -174,8 +325,7 @@ export function splitGameDataPlugin(): Plugin {
     }
 
     cached = {
-      itemsMtimeMs: itemsStat.mtimeMs,
-      recipesMtimeMs: recipesStat.mtimeMs,
+      mtimesKey,
       coreHash,
       descHash,
       coreShards,

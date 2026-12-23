@@ -1,5 +1,10 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import HomePage from '@/views/home/HomePage.vue'
+import {
+  notifyRouteLoadingStart,
+  notifyRouteLoadingFinish,
+  notifyRouteLoadingError,
+} from '@/composables/useRouteLoading'
 
 /* 
  * 增加路由页面时请注意：
@@ -66,6 +71,21 @@ const routes : RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHashHistory(),
   routes,
+})
+
+router.beforeEach((to, from) => {
+  // 路径实际发生变化时才启动加载指示，避免仅改 query/hash 时闪烁
+  if (to.path !== from.path) {
+    notifyRouteLoadingStart()
+  }
+})
+
+router.afterEach(() => {
+  notifyRouteLoadingFinish()
+})
+
+router.onError(() => {
+  notifyRouteLoadingError()
 })
 
 export default router

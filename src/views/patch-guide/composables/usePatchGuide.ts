@@ -9,7 +9,7 @@ import {
   HqData,
   type XivPatchVer,
 } from '@/assets/data'
-import { getItemInfo, sortItems } from '@/tools/item'
+import { getItemInfo, getMaterialItemSet, sortItems } from '@/tools/item'
 import type { ItemInfo } from '@/types/item'
 import { useAppCore } from '@/composables/useAppCore'
 import type { StatementData } from '@/types/core'
@@ -29,6 +29,11 @@ export interface CategorizedMaterials {
   masterPrecrafts: ItemInfo[]
 }
 
+const patchSubVerMap = new Map<string, string>()
+for (const p of XivPatches) {
+  if (p.v_sub) patchSubVerMap.set(p.v, p.v_sub)
+}
+
 /**
  * 判断物品所属版本是否与指定版本相匹配
  * 考虑到主版本与其子版本关系（例如 7.0 包含 7.05）
@@ -36,9 +41,8 @@ export interface CategorizedMaterials {
 export const isItemInPatch = (itemPatch: string, patchVer: string): boolean => {
   if (!itemPatch) return false
   if (itemPatch === patchVer) return true
-  const patchConfig = XivPatches.find(p => p.v === patchVer)
-  if (patchConfig?.v_sub && itemPatch === patchConfig.v_sub) return true
-  return false
+  const vSub = patchSubVerMap.get(patchVer)
+  return !!vSub && itemPatch === vSub
 }
 
 /**
@@ -114,21 +118,11 @@ export const getPatchTradeItems = (patchVer: string): PatchTradeGroup[] => {
   )
 }
 
-// 缓存所有配方中使用过的材料ID
-const materialsUsedInRecipes = new Set<number>()
-for (const rid in XivUnpackedRecipes) {
-  const recipe = XivUnpackedRecipes[rid]
-  if (recipe.materials) {
-    for (let i = 0; i < recipe.materials.length; i += 2) {
-      materialsUsedInRecipes.add(recipe.materials[i])
-    }
-  }
-}
-
 /**
  * 获取指定版本新增的秘籍半成品（需要习得秘籍且被其他配方引用为材料）
  */
 export const getPatchMasterRecipeItems = (patchVer: string): ItemInfo[] => {
+  const materialsUsedInRecipes = getMaterialItemSet()
   const items: ItemInfo[] = []
   for (const idStr in XivUnpackedItems) {
     const id = Number(idStr)

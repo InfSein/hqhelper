@@ -2,6 +2,7 @@ import {
   XivUnpackedItems,
   XivUnpackedRecipes,
 } from '@/assets/data'
+import { isCoreGameDataLoaded } from '@/assets/data/loader'
 import type { RecipeCalculateResult } from '@/types/core'
 
 /**
@@ -85,29 +86,45 @@ function accumulateBaseMaterials(
 /**
  * 递归配方展开计算主函数
  * @param targets 待计算物品队列，key 为物品 ID，value 为需求数量
+ * @param maxDepth 最大展开层数（默认 5）
  * @returns 各层级物品数量映射结果
  */
 export function doCal(
   targets: Record<number, number>,
+  maxDepth = 5,
 ): RecipeCalculateResult {
   // 提取顶层有效目标（跳过已从数据库中移除的无效物品 ID）
-  const hasLoadedItems = Object.keys(XivUnpackedItems).length > 0
+  const hasLoadedItems = isCoreGameDataLoaded()
   const ls: Record<number, number> = {}
+  let hasAnyTarget = false
   for (const idStr in targets) {
     const id = Number(idStr)
     const count = targets[id]
     if (count > 0 && Number.isInteger(id) && id > 0) {
       if (hasLoadedItems && !XivUnpackedItems[id]) continue
       ls[id] = count
+      hasAnyTarget = true
     }
   }
 
-  // 逐级展开 5 层素材
-  const lvMaps: Record<number, number>[] = []
-  let currentMap = ls
-  for (let i = 0; i < 5; i++) {
-    currentMap = expandMaterials(currentMap)
-    lvMaps.push(currentMap)
+  // 逐级展开最多 maxDepth 层素材，当前层为空时提前终止
+  const lvMaps: Record<number, number>[] = [{}, {}, {}, {}, {}]
+  if (hasAnyTarget) {
+    let currentMap = ls
+    const depthLimit = Math.min(5, Math.max(0, maxDepth))
+    for (let i = 0; i < depthLimit; i++) {
+      currentMap = expandMaterials(currentMap)
+      lvMaps[i] = currentMap
+      // 当前层已无材料，后续层级必定为空
+      let hasNext = false
+      for (const k in currentMap) {
+        if (currentMap[k] > 0) {
+          hasNext = true
+          break
+        }
+      }
+      if (!hasNext) break
+    }
   }
 
   // 汇总所有展开层级中的基础素材

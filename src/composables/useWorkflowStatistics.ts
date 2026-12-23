@@ -24,10 +24,13 @@ export function useWorkflowStatistics(currentWorkflow: ComputedRef<Workflow>) {
   })
 
   const recommProcessData = computed(() => {
+    const pro = proStatementData.value
     return calRecommProcessData(
-      proStatementData.value.targetItemsForCal,
-      proStatementData.value.lv1ItemsForCal,
-      proStatementData.value.baseItemsForCal
+      pro.targetItemsForCal,
+      pro.lv1ItemsForCal,
+      pro.baseItemsForCal,
+      pro.lv2ItemsForCal,
+      pro.lv3ItemsForCal,
     )
   })
 
@@ -48,63 +51,64 @@ export function useWorkflowStatistics(currentWorkflow: ComputedRef<Workflow>) {
     )
   })
 
-  const fixPreparedItems = () => {
-    const { craftTargets, materialsLv1, materialsLvBase } = statementData.value
-    craftTargets.forEach(item => {
-      const val = currentWorkflow.value.preparedItems.craftTarget[item.id]
-      if (!val) {
-        currentWorkflow.value.preparedItems.craftTarget[item.id] = 0
+  const syncPreparedBucket = (
+    items: { id: number; amount: number }[],
+    bucket: Record<number, number>,
+  ) => {
+    for (const item of items) {
+      const val = bucket[item.id]
+      if (val === undefined) {
+        bucket[item.id] = 0
       } else if (val > item.amount) {
-        currentWorkflow.value.preparedItems.craftTarget[item.id] = item.amount
+        bucket[item.id] = item.amount
       }
-    })
-    materialsLv1.forEach(item => {
-      const val = currentWorkflow.value.preparedItems.materialsLv1[item.id]
-      if (!val) {
-        currentWorkflow.value.preparedItems.materialsLv1[item.id] = 0
-      } else if (val > item.amount) {
-        currentWorkflow.value.preparedItems.materialsLv1[item.id] = item.amount
-      }
-    })
-    materialsLvBase.forEach(item => {
-      const val = currentWorkflow.value.preparedItems.materialsLvBase[item.id]
-      if (!val) {
-        currentWorkflow.value.preparedItems.materialsLvBase[item.id] = 0
-      } else if (val > item.amount) {
-        currentWorkflow.value.preparedItems.materialsLvBase[item.id] = item.amount
-      }
-    })
-  }
-
-  const fixRecommMaps = () => {
-    for (let i = 0; i < recommProcessGroups.value.length; i++) {
-      if (!currentWorkflow.value.recommData.expandedBlocks[i]) {
-        currentWorkflow.value.recommData.expandedBlocks[i] = ['1']
-      }
-      if (!currentWorkflow.value.recommData.completedItems[i]) {
-        currentWorkflow.value.recommData.completedItems[i] = {}
-      }
-      recommProcessGroups.value[i].items.forEach(item => {
-        if (!currentWorkflow.value.recommData.completedItems[i][item.id]) {
-          currentWorkflow.value.recommData.completedItems[i][item.id] = false
-        }
-      })
     }
   }
 
-  watch(recommProcessGroups, async () => {
-    fixRecommMaps()
+  const fixPreparedItems = () => {
+    const { craftTargets, materialsLv1, materialsLvBase } = statementData.value
+    const prepared = currentWorkflow.value.preparedItems
+    syncPreparedBucket(craftTargets, prepared.craftTarget)
+    syncPreparedBucket(materialsLv1, prepared.materialsLv1)
+    syncPreparedBucket(materialsLvBase, prepared.materialsLvBase)
+  }
+
+  const fixRecommMaps = () => {
+    const groups = recommProcessGroups.value
+    const recommData = currentWorkflow.value.recommData
+    for (let i = 0; i < groups.length; i++) {
+      if (!recommData.expandedBlocks[i]) {
+        recommData.expandedBlocks[i] = ['1']
+      }
+      if (!recommData.completedItems[i]) {
+        recommData.completedItems[i] = {}
+      }
+      const completed = recommData.completedItems[i]
+      for (const item of groups[i].items) {
+        if (completed[item.id] === undefined) {
+          completed[item.id] = false
+        }
+      }
+    }
+  }
+
+  // 仅在制作目标集合变化时校验 preparedItems，避免与 proStatementData 互相触发二次重算
+  watch(statementData, () => {
     fixPreparedItems()
   })
 
-  fixRecommMaps()
+  watch(recommProcessGroups, () => {
+    fixRecommMaps()
+  })
+
   fixPreparedItems()
+  fixRecommMaps()
 
   return {
     craftTargetsArray,
     statementData,
     proStatementData,
     recommProcessData,
-    recommProcessGroups
+    recommProcessGroups,
   }
 }

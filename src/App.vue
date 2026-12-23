@@ -7,12 +7,17 @@ import Dialog from "@/components/app/Dialog.vue"
 import AppHeader from './components/app/AppHeader.vue'
 import AppTopActions from './components/app/AppTopActions.vue'
 import AutoUpdateNotifier from './components/app/AutoUpdateNotifier.vue'
+import AppLoadingBridge from './components/app/AppLoadingBridge.vue'
+import RouteLoadingView from './components/app/RouteLoadingView.vue'
+import GlobalItemContextMenu from './components/item/GlobalItemContextMenu.vue'
 import { useStore } from '@/store/index'
 import { useLocale } from './locales'
 import { ensureItemDescLoaded } from '@/assets/data/loader'
 import { useAppMode } from '@/composables/useAppMode'
 import useConfig from '@/composables/useConfig'
 import { useAppModals } from '@/composables/useAppModals'
+import { useLazyMount } from '@/composables/useLazyMount'
+import { useRouteLoading } from '@/composables/useRouteLoading'
 import { registerDialogProvider } from '@/composables/useDialog'
 import { useResponsive } from '@/composables/useResponsive'
 import { useElectronSync } from '@/composables/electron-sync'
@@ -37,12 +42,14 @@ const ModalGearOverview = defineAsyncComponent(() => import('@/components/modals
 const ModalMatchedMacros = defineAsyncComponent(() => import('@/components/modals/ModalMatchedMacros.vue'))
 const ModalFeedback = defineAsyncComponent(() => import('@/components/modals/ModalFeedback.vue'))
 const ModalFeedbackHistory = defineAsyncComponent(() => import('@/components/modals/ModalFeedbackHistory.vue'))
+const ModalPreferences = defineAsyncComponent(() => import('@/components/modals/ModalPreferences.vue'))
 
 const store = useStore()
 const { t, setLocale } = useLocale()
 const { theme, itemLanguage } = useConfig()
 const { isMobile } = useResponsive()
 const { appMode } = useAppMode()
+const { isRouteLoading } = useRouteLoading()
 const { emitSync, onSync } = useElectronSync()
 const { updateUserInfoExt } = useNbbCloud()
 useInventoryPluginAutoConnect()
@@ -57,7 +64,21 @@ const {
   showModalMatchedMacros, modalMatchedMacrosData,
   showModalFeedback,
   showModalFeedbackHistory,
+  showModalPreferences, modalPreferencesOptions,
 } = useAppModals()
+
+// 所有全局异步弹窗在首次打开前均不挂载，避免首屏提前下载图表/表单等大体积 chunk
+const mountedCopyMacroModal = useLazyMount(showCopyMacroModal)
+const mountedJoinInWorkflowModal = useLazyMount(showModalJoinInWorkflow)
+const mountedCheckUpdatesModal = useLazyMount(showCheckUpdatesModal)
+const mountedLoginModal = useLazyMount(showModalLogin)
+const mountedCloudSyncModal = useLazyMount(showModalCloudSync)
+const mountedItemPriceDetailModal = useLazyMount(showModalItemPriceDetail)
+const mountedGearOverviewModal = useLazyMount(showModalGearOverview)
+const mountedMatchedMacrosModal = useLazyMount(showModalMatchedMacros)
+const mountedFeedbackModal = useLazyMount(showModalFeedback)
+const mountedFeedbackHistoryModal = useLazyMount(showModalFeedbackHistory)
+const mountedPreferencesModal = useLazyMount(showModalPreferences)
 
 const locale = computed(() => {
   return store.userConfig?.language_ui ?? 'zh'
@@ -129,13 +150,15 @@ const appForceUpdate = () => {
     store.cloudConfig,
     store.mainCache
   )
-  // Update electron settings
-  emitSync('update-setting', deepCopy({
-    userConfig: store.userConfig,
-    funcConfig: store.funcConfig,
-    cloudConfig: store.cloudConfig,
-    mainCache: store.mainCache,
-  }))
+  // 仅在 Electron 多窗口环境下同步完整配置，避免 Web 端白白深拷贝 4 个 Store
+  if (window.electronAPI) {
+    emitSync('update-setting', deepCopy({
+      userConfig: store.userConfig,
+      funcConfig: store.funcConfig,
+      cloudConfig: store.cloudConfig,
+      mainCache: store.mainCache,
+    }))
+  }
 }
 provide('appForceUpdate', appForceUpdate)
 onSync('update-setting', (value) => {
@@ -165,6 +188,7 @@ const appStyle = computed(() => {
 })
 
 const showFestivalEgg = ref(false)
+const mountedFestivalEggModal = useLazyMount(showFestivalEgg)
 const dialogRef = ref<InstanceType<typeof Dialog> | null>(null)
 
 const appBg = ref('')
@@ -193,6 +217,8 @@ onMounted(async () => {
   // 处理 UI
   updateDraggableArea()
   window.addEventListener('resize', updateDraggableArea)
+  // 后台水合 IndexedDB 物品价格缓存（不阻塞首屏）
+  void store.hydratePriceCache()
   // 加载背景
   appBg.value = await getAppBackground(store.userConfig.custom_background)
   // 后台静默预载当前物品描述
@@ -264,6 +290,8 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
     :theme-overrides="naiveUIThemeOverrides"
   >
     <n-global-style />
+    <n-loading-bar-provider>
+    <AppLoadingBridge />
     <n-dialog-provider>
     <n-message-provider :placement="naiveUiMessagePlacement">
       <div :class="appClass" :style="appStyle" :data-theme="theme">
@@ -274,6 +302,16 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
 
           <n-layout id="main-content" position="absolute" :native-scrollbar="false">
             <router-view />
+            <Transition name="route-loading-fade">
+              <div
+                v-if="isRouteLoading"
+                class="route-loading-overlay"
+                role="status"
+                aria-live="polite"
+              >
+                <RouteLoadingView />
+              </div>
+            </Transition>
           </n-layout>
 
           <div v-if="!isMobile && appMode !== 'overlay'" class="top-actions-wrapper">
@@ -291,28 +329,41 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
         </n-layout>
 
         <Dialog ref="dialogRef" />
+        <GlobalItemContextMenu />
         <ModalCopyAsMacro
+          v-if="mountedCopyMacroModal"
           v-model:show="showCopyMacroModal"
           :macro-map="macroMapValue"
         />
         <ModalJoinInWorkflow
+          v-if="mountedJoinInWorkflowModal"
           v-model:show="showModalJoinInWorkflow"
           :items="itemsToJoinInWorkflow"
         />
-        <ModalCheckUpdates v-model:show="showCheckUpdatesModal" />
+        <ModalCheckUpdates
+          v-if="mountedCheckUpdatesModal"
+          v-model:show="showCheckUpdatesModal"
+        />
         <ModalLogin
+          v-if="mountedLoginModal"
           v-model:show="showModalLogin"
           :default-tab="loginAction"
         />
         <ModalCloudSync
+          v-if="mountedCloudSyncModal"
           v-model:show="showModalCloudSync"
         />
-        <ModalFestivalEgg v-model:show="showFestivalEgg" />
+        <ModalFestivalEgg
+          v-if="mountedFestivalEggModal"
+          v-model:show="showFestivalEgg"
+        />
         <ModalItemPriceDetail
+          v-if="mountedItemPriceDetailModal"
           v-model:show="showModalItemPriceDetail"
           :items="modalItemPriceDetailItems"
         />
         <ModalGearOverview
+          v-if="mountedGearOverviewModal"
           v-model:show="showModalGearOverview"
           :patch-data="modalGearOverviewData.patchData"
           :patch-ver="modalGearOverviewData.patchVer"
@@ -321,14 +372,29 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
           :accessory-affix="modalGearOverviewData.accessoryAffix"
         />
         <ModalMatchedMacros
+          v-if="mountedMatchedMacrosModal"
           v-model:show="showModalMatchedMacros"
           :data="modalMatchedMacrosData"
         />
-        <ModalFeedback v-model:show="showModalFeedback" />
-        <ModalFeedbackHistory v-model:show="showModalFeedbackHistory" />
+        <ModalFeedback
+          v-if="mountedFeedbackModal"
+          v-model:show="showModalFeedback"
+        />
+        <ModalFeedbackHistory
+          v-if="mountedFeedbackHistoryModal"
+          v-model:show="showModalFeedbackHistory"
+        />
+        <ModalPreferences
+          v-if="mountedPreferencesModal"
+          v-model:show="showModalPreferences"
+          :setting-group="modalPreferencesOptions.settingGroup"
+          :app-show-up="modalPreferencesOptions.appShowUp"
+          :app-show-fp="modalPreferencesOptions.appShowFp"
+        />
       </div>
     </n-message-provider>
     </n-dialog-provider>
+    </n-loading-bar-provider>
   </n-config-provider>
 </template>
 
@@ -362,5 +428,29 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
   align-items: center;
   gap: 8px;
   -webkit-app-region: no-drag;
+}
+.route-loading-overlay {
+  position: fixed;
+  top: 70px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: color-mix(in srgb, var(--app-color-background) 72%, transparent);
+  backdrop-filter: blur(2px);
+}
+.env-overlay .route-loading-overlay {
+  top: 0;
+}
+.route-loading-fade-enter-active,
+.route-loading-fade-leave-active {
+  transition: opacity 0.15s ease;
+}
+.route-loading-fade-enter-from,
+.route-loading-fade-leave-to {
+  opacity: 0;
 }
 </style>

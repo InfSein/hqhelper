@@ -119,7 +119,7 @@ const listContainer = ref<HTMLElement>()
       <div class="flex flex-col gap-1.25" :style="displayStyle">
         <ItemButton
           v-for="(item, index) in items"
-          :key="'item-' + index"
+          :key="item.id || ('item-' + index)"
           :item-info="item"
           show-icon show-name show-amount
           :pop-max-width="btnPopMaxWidth"

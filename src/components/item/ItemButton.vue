@@ -9,7 +9,7 @@ import XivFARImage from '@/components/ui/XivFARImage.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useItemLocale } from '@/composables/useItemLocale'
-import { useItemContextMenu } from '@/composables/useItemContextMenu'
+import { useItemContextMenuTrigger } from '@/composables/useGlobalItemContextMenu'
 import { XivJobs } from '@/assets/data'
 import type { ItemInfo } from '@/types/item'
 
@@ -85,26 +85,17 @@ const btnHeightVal = computed(() => {
   return `${_h}px`
 })
 
-// #region 右键菜单相关
-
+// #region 右键菜单相关（委托全局单例菜单，零额外组件开销）
 const {
-  showDropdown,
-  hasOpenedDropdown,
-  dropdownX,
-  dropdownY,
-  dropdownOptions,
   handleCopy,
   handleContextMenu,
-  handleSelect,
-  onClickOutside,
   handleTouchStart,
   handleTouchMove,
   handleTouchEnd,
-} = useItemContextMenu(
+} = useItemContextMenuTrigger(
   () => props.itemInfo,
   () => props.containerId
 )
-
 // #endregion
 
 const handleItemButtonClick = async () => {
@@ -194,19 +185,6 @@ const handleItemButtonClick = async () => {
           </div>
         </div>
       </slot>
-
-      <n-dropdown
-        v-if="hasOpenedDropdown"
-        size="small"
-        placement="bottom-start"
-        trigger="manual"
-        :x="dropdownX"
-        :y="dropdownY"
-        :options="dropdownOptions"
-        :show="showDropdown"
-        :on-clickoutside="onClickOutside"
-        @select="handleSelect"
-      />
     </n-button>
   </ItemPop>
 </template>

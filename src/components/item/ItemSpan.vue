@@ -6,9 +6,8 @@ import ItemPop from './ItemPop.vue'
 import XivFARImage from '@/components/ui/XivFARImage.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
-import useConfig from '@/composables/useConfig'
 import { useResponsive } from '@/composables/useResponsive'
-import { useItemContextMenu } from '@/composables/useItemContextMenu'
+import { useItemContextMenuTrigger } from '@/composables/useGlobalItemContextMenu'
 import { useItemLocale } from '@/composables/useItemLocale'
 import type { ItemInfo } from '@/types/item'
 
@@ -17,9 +16,6 @@ const { isMobile } = useResponsive()
 const { getItemName } = useItemLocale()
 
 const store = useStore()
-const {
-  itemLanguage,
-} = useConfig()
 
 interface ItemSpanProps {
   itemInfo: ItemInfo
@@ -36,43 +32,6 @@ interface ItemSpanProps {
 }
 const props = defineProps<ItemSpanProps>()
 
-const itemSpanNode = ref<HTMLElement>()
-const itemAmountNode = ref<HTMLElement>()
-
-const needLimitNameWidth = ref(false)
-
-const calculateUi = () => {
-  needLimitNameWidth.value = false
-  if (props.spanMaxWidth && itemSpanNode.value) {
-    const maxWidth = parseInt(props.spanMaxWidth.replace('px', ''), 10)
-    const spanWidth = measureNaturalWidth(itemSpanNode.value)
-    if (maxWidth > 0 && spanWidth > maxWidth) {
-      needLimitNameWidth.value = true
-    }
-  }
-
-  function measureNaturalWidth(el: HTMLElement): number {
-    if (!el || !el.parentElement) return 0
-
-    const clone = el.cloneNode(true) as HTMLElement
-
-    clone.style.visibility = 'hidden'
-    clone.style.position = 'absolute'
-    clone.style.maxWidth = 'none'
-    clone.style.width = 'auto'
-
-    el.parentElement.appendChild(clone)
-    const width = clone.offsetWidth
-    el.parentElement.removeChild(clone)
-
-    return width
-  }
-}
-
-onMounted(() => {
-  calculateUi()
-})
-
 const itemName = computed(() => getItemName(props.itemInfo))
 const itemAmount = computed(() => {
   const _amount = props.amount ?? 0
@@ -81,26 +40,17 @@ const itemAmount = computed(() => {
     : _amount
 })
 
-// #region 右键菜单相关
-
+// #region 右键菜单相关（委托全局单例菜单，零额外组件开销）
 const {
-  showDropdown,
-  hasOpenedDropdown,
-  dropdownX,
-  dropdownY,
-  dropdownOptions,
   handleCopy,
   handleContextMenu,
-  handleSelect,
-  onClickOutside,
   handleTouchStart,
   handleTouchMove,
   handleTouchEnd,
-} = useItemContextMenu(
+} = useItemContextMenuTrigger(
   () => props.itemInfo,
   () => props.containerId
 )
-
 // #endregion
 
 const popTrigger = computed(() => {
@@ -111,23 +61,10 @@ const popTrigger = computed(() => {
   }
 })
 const containerStyle = computed(() => {
-  const styles = [
-    (props.containerStyle ?? ''),
-  ]
-
-  if (needLimitNameWidth.value) {
-    let itemAmountwidth = 0
-    if (props.showAmount && !!itemAmountNode.value) {
-      itemAmountwidth += Math.ceil(itemAmountNode.value.offsetWidth)
-      if (props.amount) {
-        const offset = itemLanguage.value === 'zh' ? 3 : 6 
-        itemAmountwidth += offset
-      }
-    }
-    styles.push(`--item-name-maxwidth: calc(100% - ${itemAmountwidth}px)`)
-  }
-  styles.push(`max-width: ${props.spanMaxWidth ?? 'unset'}`)
-
+  if (!props.containerStyle && !props.spanMaxWidth) return undefined
+  const styles: string[] = []
+  if (props.containerStyle) styles.push(props.containerStyle)
+  if (props.spanMaxWidth) styles.push(`max-width: ${props.spanMaxWidth}`)
   return styles.join('; ')
 })
 
@@ -138,8 +75,6 @@ const handleItemIconClick = async () => {
     copyContent = itemName.value
   } else if (action === 'copy_isearch') {
     copyContent = `/isearch "${itemName.value}"`
-  } else {
-    // do nothing
   }
 
   if (copyContent) {
@@ -149,24 +84,23 @@ const handleItemIconClick = async () => {
 </script>
 
 <template>
-  <div ref="itemSpanNode" class="flex items-center gap-0.75 min-w-0 max-w-full" :style="containerStyle">
+  <div class="flex items-center gap-0.75 min-w-0 max-w-full" :style="containerStyle">
     <div v-if="!itemInfo?.valid" class="item-text-container">未知物品({{itemInfo?.id}})</div>
     <template v-else>
       <XivFARImage
         v-if="!hideIcon"
-        class="select-none"
+        class="select-none shrink-0"
         :size="imgSize ?? 14"
         :src="itemInfo"
         :lazy="iconLazy"
         :title="(hideName && hidePopIcon) ? itemName : ''"
       />
-      <div class="item-text-container">
-        <span v-show="!hideName" class="item-name">
-          {{ hideName ? '' : itemName }}
+      <div class="item-text-container flex items-center min-w-0">
+        <span v-if="!hideName" class="item-name min-w-0 truncate">
+          {{ itemName }}
         </span>
-        <span v-if="!hideName && showAmount">&nbsp;</span>
-        <span v-show="showAmount" ref="itemAmountNode" class="item-amount">
-          {{ showAmount ? (' x' + itemAmount) : '' }}
+        <span v-if="showAmount" class="item-amount shrink-0 whitespace-nowrap" :class="{ 'ml-1': !hideName }">
+          x{{ itemAmount }}
         </span>
       </div>
       <ItemPop
@@ -176,7 +110,7 @@ const handleItemIconClick = async () => {
         :pop-custom-width="275"
         :pop-trigger="popTrigger"
       >
-        <n-icon v-if="!hidePopIcon" class="cursor-pointer" size="14" color="#3b7fef"
+        <n-icon class="cursor-pointer shrink-0" size="14" color="#3b7fef"
           @contextmenu="handleContextMenu"
           @touchstart.passive="handleTouchStart"
           @touchmove.passive="handleTouchMove"
@@ -184,18 +118,6 @@ const handleItemIconClick = async () => {
           @click.stop="handleItemIconClick"
         >
           <InfoOutlined />
-          <n-dropdown
-            v-if="hasOpenedDropdown"
-            size="small"
-            placement="bottom-start"
-            trigger="manual"
-            :x="dropdownX"
-            :y="dropdownY"
-            :options="dropdownOptions"
-            :show="showDropdown"
-            :on-clickoutside="onClickOutside"
-            @select="handleSelect"
-          />
         </n-icon>
       </ItemPop>
     </template>
@@ -204,23 +126,7 @@ const handleItemIconClick = async () => {
 
 <style scoped>
 .item-text-container {
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
-
-  .item-name {
-    display: inline-block;
-    max-width: var(--item-name-maxwidth);
-    vertical-align: top;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .item-amount {
-    display: inline-block;
-    vertical-align: top;
-    white-space: nowrap;
-  }
+  white-space: nowrap;
 }
 </style>

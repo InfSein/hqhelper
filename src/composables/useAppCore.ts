@@ -126,8 +126,11 @@ export function useAppCore() {
   /**
    * 内部纯算法调用：直接调用计算引擎返回各层级数量映射
    */
-  const calItemsRaw = (selections: Record<number, number>): RecipeCalculateResult => {
-    return doCal(selections)
+  const calItemsRaw = (
+    selections: Record<number, number>,
+    maxDepth = 5,
+  ): RecipeCalculateResult => {
+    return doCal(selections, maxDepth)
   }
 
   /**
@@ -197,14 +200,14 @@ export function useAppCore() {
     // 扣减已准备的制作目标
     const targetItemsForCal = deductPrepared(targetItems, itemsPrepared.craftTarget)
 
-    // 计算一级素材
-    const statisticsForLv1 = calItemsRaw(targetItemsForCal)
+    // 仅展开 1 层即可拿到一级素材，避免浪费 4 层展开开销
+    const statisticsForLv1 = calItemsRaw(targetItemsForCal, 1)
     const lv1Items = filterCrystals(statisticsForLv1.lv1, ignoreCrystal)
 
     // 扣减已准备的一级素材
     const lv1ItemsForCal = deductPrepared(lv1Items, itemsPrepared.materialsLv1)
 
-    // 计算基础素材
+    // 单次展开即可同时获得 lv2、lv3 与基础素材，供推荐流程直接复用
     const statistics = calItemsRaw(lv1ItemsForCal)
     const baseItems = filterCrystals(statistics.lvBase, ignoreCrystal)
 
@@ -246,6 +249,8 @@ export function useAppCore() {
       targetItemsForCal,
       lv1Items,
       lv1ItemsForCal,
+      lv2ItemsForCal: statistics.lv1,
+      lv3ItemsForCal: statistics.lv2,
       baseItems,
       baseItemsForCal,
       statementBlocks,
@@ -254,18 +259,25 @@ export function useAppCore() {
 
   /**
    * 根据已扣除准备物品的数量计算推荐流程所需数据
+   * 若调用方已从 getProStatementData 获得预计算的 lv2/lv3 映射，直接复用避免重复跑 doCal
    */
   const calRecommProcessData = (
     targetItemsForCal: Record<number, number>,
     lv1ItemsForCal: Record<number, number>,
     baseItemsForCal: Record<number, number>,
+    precomputedLv2?: Record<number, number>,
+    precomputedLv3?: Record<number, number>,
   ) => {
     const craftTargets = item_map2list(targetItemsForCal)
     const lv1Items = item_map2list(lv1ItemsForCal)
 
-    const statistics = calItemsRaw(lv1ItemsForCal)
-    const lv2Map = statistics.lv1
-    const lv3Map = statistics.lv2
+    let lv2Map = precomputedLv2
+    let lv3Map = precomputedLv3
+    if (!lv2Map || !lv3Map) {
+      const statistics = calItemsRaw(lv1ItemsForCal, 2)
+      lv2Map = statistics.lv1
+      lv3Map = statistics.lv2
+    }
 
     const lv2Items = item_map2list(lv2Map)
     const lv3Items = item_map2list(lv3Map)

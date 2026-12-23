@@ -3,16 +3,17 @@ import {
   AllInclusiveSharp,
   CopyAllOutlined,
 } from '@vicons/material'
-import ModalPreferences from './ModalPreferences.vue'
 import CraftRecommProcess from '@/components/craft/CraftRecommProcess.vue'
 import { useLocale } from '@/composables/useLocale'
 import useConfig from '@/composables/useConfig'
+import { useAppModals } from '@/composables/useAppModals'
 import { CopyToClipboard } from '@/tools'
 import type { ItemInfo } from '@/types/item'
 import { useAppCore } from '@/composables/useAppCore'
 
 const { t } = useLocale()
 const { itemLanguage } = useConfig()
+const { displayPreferencesModal } = useAppModals()
 const NAIVE_UI_MESSAGE = useMessage()
 const { calRecommProcessGroups } = useAppCore()
 
@@ -98,9 +99,8 @@ const handleCopyProcesses = () => {
   handleCopy(text)
 }
 
-const showPreferencesModal = ref(false)
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'recomm_process', appShowFp: true })
 }
 </script>
 
@@ -141,12 +141,6 @@ const handleSettingButtonClick = () => {
         </n-button>
       </div>
     </template>
-    
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="recomm_process"
-      app-show-fp
-    />
   </MyModal>
 </template>
 

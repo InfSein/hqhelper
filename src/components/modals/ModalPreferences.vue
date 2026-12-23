@@ -17,9 +17,7 @@ import {
   UnarchiveSharp,
   UpdateRound,
 } from '@vicons/material'
-import AboutApp from '@/components/app/AboutApp.vue'
 import SettingItem from '@/components/ui/SettingItem.vue'
-import ModalPreferencesImportExport from './ModalPreferencesImportExport.vue'
 import { useStore } from '@/store/index'
 import { useLocale } from '@/composables/useLocale'
 import { useDialog } from '@/composables/useDialog'
@@ -27,6 +25,10 @@ import useUiTools from '@/composables/useUiTools'
 import { useResponsive } from '@/composables/useResponsive'
 import { useInventoryPlugin } from '@/composables/useInventoryPlugin'
 import { useAppModals } from '@/composables/useAppModals'
+import { useLazyMount } from '@/composables/useLazyMount'
+
+const AboutApp = defineAsyncComponent(() => import('@/components/app/AboutApp.vue'))
+const ModalPreferencesImportExport = defineAsyncComponent(() => import('./ModalPreferencesImportExport.vue'))
 import { deepCopy } from '@/tools'
 import { buildAppFontFamily } from '@/tools/preferences'
 import type { PreferenceGroup, SettingGroupKey } from '@/types/index'
@@ -1297,6 +1299,7 @@ const handleSave = async () => {
 // #region 导入/导出设置
 
 const showImportExportModal = ref(false)
+const mountedImportExportModal = useLazyMount(showImportExportModal)
 const importExportAction = ref<"import" | "export">('import')
 const extraHeaderButtons = computed(() => {
   if (props.appShowUp || props.appShowFp) {
@@ -1432,6 +1435,7 @@ const containerMaxHeight = computed(() => {
     </n-tabs>
 
     <ModalPreferencesImportExport
+      v-if="mountedImportExportModal"
       v-model:show="showImportExportModal"
       v-model:user-config="formUserConfigData"
       v-model:func-config="formFuncConfigData"

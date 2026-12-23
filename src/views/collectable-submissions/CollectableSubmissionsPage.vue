@@ -5,46 +5,22 @@ import {
 import RouterCard from '@/components/ui/RouterCard.vue'
 import StatisticsPanelShared from '@/components/StatisticsPanelShared.vue'
 import ItemSelectionPanel from '@/views/collectable-submissions/components/ItemSelectionPanel.vue'
-import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useAppMode } from '@/composables/useAppMode'
 import { useAppModals } from '@/composables/useAppModals'
+import { usePersistentWorkState } from '@/composables/usePersistentWorkState'
 import { XivUnpackedCollectableSubmissions } from '@/assets/data'
 import { useAppCore } from '@/composables/useAppCore'
 import { isValidItemId } from '@/tools/game'
 import { fixWorkState } from '@/types/workstate/cshelper'
 
-const store = useStore()
 const { t } = useLocale()
 const { appMode } = useAppMode()
 const { calItems } = useAppCore()
 const { joinItemsToWorkflow } = useAppModals()
 const NAIVE_UI_MESSAGE = useMessage()
 
-const workState = ref(fixWorkState())
-
-const disable_workstate_cache = store.userConfig.disable_workstate_cache ?? false
-if (!disable_workstate_cache) {
-  const cachedWorkState = store.userConfig.cshelper_cache_work_state
-  if (cachedWorkState && JSON.stringify(cachedWorkState).length > 2) {
-    workState.value = fixWorkState(cachedWorkState)
-  }
-
-  // todo - 留意性能：深度侦听需要遍历被侦听对象中的所有嵌套的属性，当用于大型数据结构时，开销很大
-  watch(workState, async () => {
-    if (workState.value) {
-      try {
-        await Promise.resolve()
-        store.userConfig.cshelper_cache_work_state = workState.value
-        store.updateUserConfig()
-      } catch (error) {
-        console.error('Error handling workState change:', error)
-      }
-    } else {
-      console.warn('workState or userConfig is not defined')
-    }
-  }, {deep: true})
-}
+const workState = usePersistentWorkState('cshelper_cache_work_state', fixWorkState)
 
 const fixItemSelections = () => {
   Object.keys(XivUnpackedCollectableSubmissions).forEach(item => {

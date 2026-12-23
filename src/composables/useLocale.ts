@@ -13,6 +13,12 @@ const DEFAULT_INTERPOLATION_KEYS = [
   'second', 'setting', 'stage', 'tool', 'v', 'val', 'ver',
 ]
 
+// 复用单个同步插值字典，避免每次单参 t(key, val) 分配 37 项数组与 Object.fromEntries
+const sharedScalarInterpolationArgs: Record<string, any> = {}
+for (let i = 0; i < DEFAULT_INTERPOLATION_KEYS.length; i++) {
+  sharedScalarInterpolationArgs[DEFAULT_INTERPOLATION_KEYS[i]] = undefined
+}
+
 export function useLocale() {
   const { locale, t: rawT } = useI18n()
 
@@ -40,7 +46,10 @@ export function useLocale() {
     if (args !== null && typeof args === 'object') {
       result = rawT(message, args)
     } else if (args !== undefined) {
-      result = rawT(message, Object.fromEntries(DEFAULT_INTERPOLATION_KEYS.map(k => [k, args])))
+      for (let i = 0; i < DEFAULT_INTERPOLATION_KEYS.length; i++) {
+        sharedScalarInterpolationArgs[DEFAULT_INTERPOLATION_KEYS[i]] = args
+      }
+      result = rawT(message, sharedScalarInterpolationArgs)
     } else {
       result = rawT(message)
     }

@@ -7,7 +7,7 @@ import {
   UpdateSharp,
   VpnLockRound,
 } from '@vicons/material'
-import ModalPreferences from './ModalPreferences.vue'
+import { useAppModals } from '@/composables/useAppModals'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import { useDialog } from '@/composables/useDialog'
@@ -393,9 +393,9 @@ const handleDownloadElectronPack = async () => {
   }
 }
 
-const showPreferencesModal = ref(false)
+const { displayPreferencesModal } = useAppModals()
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'update', appShowFp: true })
 }
 </script>
 
@@ -566,12 +566,6 @@ const handleSettingButtonClick = () => {
         {{ updateTip.titleText }}
       </n-alert>
     </div>
-
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="update"
-      app-show-fp
-    />
   </MyModal>
 </template>
 

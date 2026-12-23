@@ -6,10 +6,10 @@ declare module '*.svg' {
 
 declare module 'virtual:game-data-manifest' {
   export interface CoreShardManifestItem {
-    key: "items" | "recipes"
+    key: "items" | "recipes" | "aux"
     index: number
     fileName: string
-    devLoad?: () => Promise<{ default: Record<number, any> }>
+    devLoad?: () => Promise<{ default: any }>
   }
 
   export interface DescLoaderManifestItem {

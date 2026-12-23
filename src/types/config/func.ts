@@ -197,6 +197,18 @@ const filterItemIdRecord = <T>(record: unknown, valueFilter?: (val: T) => boolea
   return result
 }
 
+/**
+ * 生成用于 localStorage 持久化的瘦身功能配置：
+ * 剥离大体积的易失价格/历史缓存（改为异步存 IndexedDB），防止占满 localStorage 5MB 配额与阻塞主线程。
+ */
+export const packFuncConfigForStorage = (config: FuncConfigModel): FuncConfigModel => {
+  return {
+    ...config,
+    cache_item_prices: {},
+    cache_item_price_histories: {},
+  }
+}
+
 export const fixFuncConfig = (config?: FuncConfigModel) => {
   // 处理特定环境下的设置项
   const source = config ? deepCopy(config) : ({} as FuncConfigModel)

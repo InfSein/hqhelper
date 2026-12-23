@@ -139,16 +139,51 @@ const getGatheringPathTargets = (group: RecommItemGroup, groupIndex: number) => 
   return targets
 }
 
-/** 判断指定素材是否仍被任意一个未勾选的列表物品作为配方素材使用 */
-const isMaterialUsedByAnyUncheckedItem = (matId: number): boolean => {
+/** 预构建素材 -> 依赖它的所有列表项索引，避免自动勾选时多层嵌套遍历 */
+const materialConsumersMap = computed(() => {
+  const map = new Map<number, { gIdx: number; itemId: number }[]>()
   for (let gIdx = 0; gIdx < itemGroups.value.length; gIdx++) {
     const group = itemGroups.value[gIdx]
     for (const otherItem of group.items) {
-      // 已勾选的物品不再需要继续筹集其配方素材
-      if (completedItems.value[gIdx]?.[otherItem.id]) continue
-      if (otherItem.craftRequires?.some(req => req.id === matId)) {
-        return true
+      if (!otherItem.craftRequires?.length) continue
+      for (const req of otherItem.craftRequires) {
+        let list = map.get(req.id)
+        if (!list) {
+          list = []
+          map.set(req.id, list)
+        }
+        list.push({ gIdx, itemId: otherItem.id })
       }
+    }
+  }
+  return map
+})
+
+/** 预构建非顶层目标的物品位置索引，O(1) 定位下级素材所在分组 */
+const nonTargetItemLocations = computed(() => {
+  const map = new Map<number, { gIdx: number; item: ItemInfo }[]>()
+  for (let gIdx = 0; gIdx < itemGroups.value.length; gIdx++) {
+    const group = itemGroups.value[gIdx]
+    if (group.type === 'craft-target') continue
+    for (const targetItem of group.items) {
+      let list = map.get(targetItem.id)
+      if (!list) {
+        list = []
+        map.set(targetItem.id, list)
+      }
+      list.push({ gIdx, item: targetItem })
+    }
+  }
+  return map
+})
+
+/** 判断指定素材是否仍被任意一个未勾选的列表物品作为配方素材使用 */
+const isMaterialUsedByAnyUncheckedItem = (matId: number): boolean => {
+  const consumers = materialConsumersMap.value.get(matId)
+  if (!consumers) return false
+  for (const c of consumers) {
+    if (!completedItems.value[c.gIdx]?.[c.itemId]) {
+      return true
     }
   }
   return false
@@ -172,21 +207,15 @@ const autoCompleteUnusedMaterials = (rootItem: ItemInfo): Set<number> => {
       const matId = req.id
       if (isMaterialUsedByAnyUncheckedItem(matId)) continue
 
-      // 跳过顶层目标分组，避免将独立制造目标误当做下级素材自动勾选
-      for (let gIdx = 0; gIdx < itemGroups.value.length; gIdx++) {
-        const group = itemGroups.value[gIdx]
-        if (group.type === 'craft-target') continue
-
-        for (const targetItem of group.items) {
-          if (targetItem.id !== matId) continue
-          completedItems.value[gIdx] ??= {}
-          if (!completedItems.value[gIdx][matId]) {
-            completedItems.value[gIdx][matId] = true
-            affectedGroups.add(gIdx)
-            // 若该素材自身也有配方，继续向下检查其下级素材
-            if (targetItem.craftRequires?.length) {
-              queue.push(targetItem)
-            }
+      const locations = nonTargetItemLocations.value.get(matId)
+      if (!locations) continue
+      for (const { gIdx, item: targetItem } of locations) {
+        completedItems.value[gIdx] ??= {}
+        if (!completedItems.value[gIdx][matId]) {
+          completedItems.value[gIdx][matId] = true
+          affectedGroups.add(gIdx)
+          if (targetItem.craftRequires?.length) {
+            queue.push(targetItem)
           }
         }
       }
@@ -218,18 +247,26 @@ const handleItemCompletionChange = (groupIndex: number, item: ItemInfo, checked:
   affectedGroups.forEach(gIdx => collapseGroupIfAllCompleted(gIdx))
 }
 
+const parseTimeToMinutes = (time: string): number => {
+  const colonIdx = time.indexOf(':')
+  if (colonIdx === -1) return Number(time) * 60
+  return Number(time.slice(0, colonIdx)) * 60 + Number(time.slice(colonIdx + 1))
+}
+
+const currentETMinutes = computed(() => currentET.value.hour * 60 + currentET.value.minute)
+
 const isItemGatherableNow = (item: ItemInfo) => {
-  let gatherable = false
-  item.gatherInfo.timeLimitInfo?.forEach(info => {
-    const parseTime = (time: string) => time.split(':').reduce((acc, val, idx) => acc + parseInt(val) * [60, 1][idx], 0)
-    const s = parseTime(info.start)
-    const e = parseTime(info.end)
-    const c = currentET.value.hour * 60 + currentET.value.minute
+  const limits = item.gatherInfo?.timeLimitInfo
+  if (!limits?.length) return false
+  const c = currentETMinutes.value
+  for (const info of limits) {
+    const s = parseTimeToMinutes(info.start)
+    const e = parseTimeToMinutes(info.end)
     if (c >= s && c < e) {
-      gatherable = true
+      return true
     }
-  })
-  return gatherable
+  }
+  return false
 }
 </script>
 

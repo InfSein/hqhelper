@@ -11,9 +11,11 @@ import IconInfo from '@/assets/icons/info.svg'
 import IconSuccess from '@/assets/icons/success.svg'
 import IconWarning from '@/assets/icons/warning.svg'
 import IconError from '@/assets/icons/error.svg'
-import ModalDonate from '@/components/modals/ModalDonate.vue'
 import AccountView from './AccountView.vue'
 import { useStore } from '@/store'
+import { useLazyMount } from '@/composables/useLazyMount'
+
+const ModalDonate = defineAsyncComponent(() => import('@/components/modals/ModalDonate.vue'))
 import useConfig from '@/composables/useConfig'
 import { useLocale } from '@/composables/useLocale'
 import { useDialog } from '@/composables/useDialog'
@@ -36,6 +38,7 @@ const isClient = computed(() => !!window.electronAPI)
 const isLoggedIn = computed(() => !!store.cloudConfig.nbb_account_token)
 const isRefreshingNotices = ref(false)
 const showDonateModal = ref(false)
+const mountedDonateModal = useLazyMount(showDonateModal)
 const notifyBtnRef = ref<any>(null)
 
 // #region 公告与通知逻辑
@@ -544,7 +547,7 @@ const handleOpenGithub = () => {
     </n-button-group>
 
     <!-- 弹窗 -->
-    <ModalDonate v-model:show="showDonateModal" />
+    <ModalDonate v-if="mountedDonateModal" v-model:show="showDonateModal" />
   </div>
 </template>
 
