@@ -105,9 +105,11 @@ const handleKeydown = (e: KeyboardEvent) => {
   const shortcutMode = store.userConfig.workflow_switch_shortcut
   if (shortcutMode === 'disabled') return
 
-  // 任意模态框或对话框打开时忽略工作流翻页快捷键，避免键盘操作串扰到背景面板
+  // 任意模态框、抽屉或确认对话框打开时忽略工作流翻页快捷键（排除新手引导自身气泡，避免阻塞第 4 步交互）
   const hasVisibleModal = Array.from(
-    document.querySelectorAll<HTMLElement>('.n-modal-body-wrapper, [aria-modal="true"]')
+    document.querySelectorAll<HTMLElement>(
+      '.n-modal-body-wrapper, .n-drawer-body-wrapper, .dialog-mask, [aria-modal="true"]:not(.spotlight-popover-host)'
+    )
   ).some(el => el.getClientRects().length > 0)
   if (hasVisibleModal) return
 

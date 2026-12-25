@@ -62,15 +62,19 @@ const loadItemPrices = async (forceUpdate = false) => {
       return !(priceInfo && priceInfo.listAll && priceInfo.updateTime > expiresAfter
         && priceInfo.v && priceInfo.v >= ItemPriceApiVersion)
     }).map(item => item.id)
+    const requestServer = store.funcConfig.universalis_server
     const itemPrices = await getItemPriceInfo(
       [...new Set(itemsToLoad)],
-      store.funcConfig.universalis_server,
+      requestServer,
       true,
     )
+    // 在途请求返回前若已切换物价服务器，中止写入避免跨服串价
+    if (store.funcConfig.universalis_server !== requestServer) return
     const itemPriceHistory = await getItemPriceHistory(
       [...new Set(itemsToLoad)],
-      store.funcConfig.universalis_server,
+      requestServer,
     )
+    if (store.funcConfig.universalis_server !== requestServer) return
     Object.keys(itemPrices).forEach(id => {
       const itemID = Number(id)
       store.funcConfig.cache_item_prices[itemID] = itemPrices[itemID]
