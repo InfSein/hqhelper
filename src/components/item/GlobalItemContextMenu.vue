@@ -266,12 +266,12 @@ const dropdownOptions = computed(() => {
     {
       type: 'divider',
       key: 'd1',
-      show: !!itemInfo?.craftInfo?.recipeId,
+      show: hasRecipe,
     },
     {
       label: t('workflow.text.join_in_workflow'),
       key: 'join-to-workflow',
-      show: !!itemInfo?.craftInfo?.recipeId,
+      show: hasRecipe,
       icon: renderIcon(JoinLeftOutlined),
       click: () => {
         joinItemsToWorkflow({
@@ -282,7 +282,7 @@ const dropdownOptions = computed(() => {
     {
       label: t('workflow.text.join_in_curr_workflow'),
       key: 'join-to-curr-workflow',
-      show: !!ctx.addToCurrentWorkflow && !!itemInfo?.craftInfo?.recipeId,
+      show: !!ctx.addToCurrentWorkflow && hasRecipe,
       icon: renderIcon(PlaylistAddOutlined),
       click: () => {
         ctx.addToCurrentWorkflow?.(itemInfo.id)
@@ -329,22 +329,22 @@ const dropdownOptions = computed(() => {
         {
           type: 'divider',
           key: 'openin-group__d1',
-          show: !!itemInfo?.craftInfo?.recipeId,
+          show: hasRecipe,
         },
         {
           label: t('item.text.simulate_craft_bestcraft'),
           key: 'open-in-bestcraft',
-          show: !!itemInfo?.craftInfo?.recipeId,
+          show: hasRecipe,
           click: () => {
-            window.open(`https://tnze.yyyy.games/#/recipe?recipeId=${itemInfo?.craftInfo?.recipeId}`)
+            window.open(`https://tnze.yyyy.games/#/recipe?recipeId=${itemCraftInfo?.recipeId}`)
           },
         },
         {
           label: t('item.text.simulate_craft_teamcraft'),
           key: 'open-in-teamcraft',
-          show: !!itemInfo?.craftInfo?.recipeId,
+          show: hasRecipe,
           click: () => {
-            window.open(`https://ffxivteamcraft.com/simulator/${itemInfo.id}/${itemInfo?.craftInfo?.recipeId}`)
+            window.open(`https://ffxivteamcraft.com/simulator/${itemInfo.id}/${itemCraftInfo?.recipeId}`)
           },
         },
         {

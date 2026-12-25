@@ -7,15 +7,17 @@ import ItemSelectTable from '@/components/item/ItemSelectTable.vue'
 import { useStore } from '@/store'
 import { useLocale } from '@/composables/useLocale'
 import useUiTools from '@/composables/useUiTools'
+import { useElectronSync } from '@/composables/electron-sync'
 import { deepCopy } from '@/tools'
 import { fixUserConfig } from '@/types/config/user'
-import { fixFuncConfig, type WorkflowJoinMode } from '@/types/config/func'
+import type { WorkflowJoinMode } from '@/types/config/func'
 import { _VAR_MAX_WORKFLOW, getDefaultWorkflow } from '@/types/workstate/workflow'
 
 const store = useStore()
 const { t } = useLocale()
 const NAIVE_UI_MESSAGE = useMessage()
 const { optionsRenderer } = useUiTools()
+const { emitSync, isElectron } = useElectronSync()
 
 const modalId = 'modal-join-in-workflow'
 
@@ -28,25 +30,8 @@ const props = defineProps<ModalAddToWorkflowProps>()
 
 const joinMode = ref<WorkflowJoinMode>('accumulation')
 const itemsToAdd = ref<Record<number, number>>({})
-
-const onLoad = () => {
-  joinMode.value = store.funcConfig.workflow_default_join_mode
-  itemsToAdd.value = deepCopy(props.items)
-  targetWorkflow.value = workflowOptions.value[0].value
-  workflowOptions.value.forEach(option => {
-    if (option.value === store.funcConfig.workflow_default_join_target) {
-      targetWorkflow.value = option.value
-    }
-  })
-}
-
-onMounted(() => {
-  if (showModal.value) {
-    onLoad()
-  }
-})
-
 const targetWorkflow = ref<number | "add">(0)
+
 const workflowOptions = computed(() => {
   const existedWorkflows : {
       label: string;
@@ -88,28 +73,54 @@ const joinModeOptions = computed(() => {
   return Object.values(joinModeMap.value)
 })
 
+const onLoad = () => {
+  const savedMode = store.funcConfig.workflow_default_join_mode
+  joinMode.value = savedMode in joinModeMap.value ? savedMode : 'accumulation'
+  itemsToAdd.value = deepCopy(props.items)
+  targetWorkflow.value = workflowOptions.value[0].value
+  workflowOptions.value.forEach(option => {
+    if (option.value === store.funcConfig.workflow_default_join_target) {
+      targetWorkflow.value = option.value
+    }
+  })
+}
+
 const handleSubmit = () => {
   const newUserConfig = fixUserConfig(store.userConfig)
-  const newFuncConfig = fixFuncConfig(store.funcConfig)
+  // 过滤并拷贝有效物品数量，避免写入无效值或共享弹窗内部响应式引用
+  const validItemsToAdd: Record<number, number> = {}
+  for (const _id in itemsToAdd.value) {
+    const id = Number(_id)
+    const amount = Number(itemsToAdd.value[id])
+    if (Number.isInteger(id) && id > 0 && Number.isFinite(amount) && amount > 0) {
+      validItemsToAdd[id] = Math.floor(amount)
+    }
+  }
+
+  let nextDefaultTarget = store.funcConfig.workflow_default_join_target
   if (targetWorkflow.value === 'add') {
     if (newUserConfig.workflow_cache_work_state.workflows.length >= _VAR_MAX_WORKFLOW) {
       NAIVE_UI_MESSAGE.warning(t('workflow.message.max_len', _VAR_MAX_WORKFLOW))
       return
     }
     const workflow = getDefaultWorkflow()
-    workflow.targetItems = itemsToAdd.value
+    workflow.targetItems = validItemsToAdd
     newUserConfig.workflow_cache_work_state.workflows.push(workflow)
-    newFuncConfig.workflow_default_join_target = newUserConfig.workflow_cache_work_state.workflows.length - 1
+    nextDefaultTarget = newUserConfig.workflow_cache_work_state.workflows.length - 1
   } else {
     let workflow = newUserConfig.workflow_cache_work_state.workflows[targetWorkflow.value]
+    if (!workflow) {
+      NAIVE_UI_MESSAGE.error(t('common.message.operation_failed'))
+      return
+    }
     if (joinMode.value === 'overwrite') {
       const name = workflow.name
       workflow = getDefaultWorkflow()
       workflow.name = name
-      workflow.targetItems = itemsToAdd.value
+      workflow.targetItems = validItemsToAdd
     } else {
-      for (const _id in itemsToAdd.value) {
-        const id = Number(_id); const amount = itemsToAdd.value[id]
+      for (const _id in validItemsToAdd) {
+        const id = Number(_id); const amount = validItemsToAdd[id]
         if (joinMode.value === 'accumulation' && workflow.targetItems[id]) {
           workflow.targetItems[id] += amount
         } else {
@@ -118,13 +129,25 @@ const handleSubmit = () => {
       }
     }
     newUserConfig.workflow_cache_work_state.workflows[targetWorkflow.value] = workflow
-    newFuncConfig.workflow_default_join_target = targetWorkflow.value
+    nextDefaultTarget = targetWorkflow.value
   }
   store.setUserConfig(newUserConfig)
-  if (joinMode.value !== store.funcConfig.workflow_default_join_mode) {
-    newFuncConfig.workflow_default_join_mode = joinMode.value
+  if (isElectron) {
+    emitSync('workflowStateChanged', deepCopy(store.userConfig))
   }
-  store.setFuncConfig(newFuncConfig)
+  // 仅原地更新默认目标与加入模式并防抖落盘，避免重复深拷贝和重写价格缓存
+  let funcConfigChanged = false
+  if (store.funcConfig.workflow_default_join_target !== nextDefaultTarget) {
+    store.funcConfig.workflow_default_join_target = nextDefaultTarget
+    funcConfigChanged = true
+  }
+  if (joinMode.value !== store.funcConfig.workflow_default_join_mode) {
+    store.funcConfig.workflow_default_join_mode = joinMode.value
+    funcConfigChanged = true
+  }
+  if (funcConfigChanged) {
+    store.updateFuncConfig()
+  }
   NAIVE_UI_MESSAGE.success(t('workflow.join_in_workflow.message.join_succeed'))
   showModal.value = false
 }
@@ -160,7 +183,7 @@ const handleSubmit = () => {
           <span class="title">{{ t('common.preview') }}</span>
         </template>
         <p>{{ t('workflow.join_in_workflow.desc.desc_2') }}</p>
-        <p v-show="targetWorkflow !== 'add'">{{ joinModeMap[joinMode].description }}</p>
+        <p v-show="targetWorkflow !== 'add'">{{ joinModeMap[joinMode]?.description }}</p>
         <ItemSelectTable
           v-model:items="itemsToAdd"
           :show-item-details="false"

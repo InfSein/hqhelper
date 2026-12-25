@@ -1,4 +1,4 @@
-import { ref, computed, watch, getCurrentInstance, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, toRaw, getCurrentInstance, onBeforeUnmount } from 'vue'
 import { useStore } from '@/store'
 import { useElectronSync } from '@/composables/electron-sync'
 import { fixWorkState, type WorkState } from '@/types/workstate/workflow'
@@ -53,6 +53,17 @@ export function useWorkflowState() {
     persistTimer = setTimeout(flushPersist, 450)
   }
 
+  // 接收外部（如“加入工作流”弹窗、云端同步、跨窗口同步）对工作流状态的更新，并取消待执行的旧数据落盘
+  const applyExternalWorkState = (newWorkState?: WorkState) => {
+    if (!newWorkState || toRaw(newWorkState) === toRaw(workState.value)) return
+    clearPersistTimer()
+    hasPendingPersist = false
+    if (!disable_workstate_cache) {
+      ignoreNextUpdate.value = true
+    }
+    workState.value = fixWorkState(newWorkState)
+  }
+
   if (!disable_workstate_cache) {
     const cachedWorkState = store.userConfig.workflow_cache_work_state
     if (cachedWorkState && JSON.stringify(cachedWorkState).length > 2) {
@@ -88,11 +99,15 @@ export function useWorkflowState() {
     }
   }
 
+  watch(
+    () => store.userConfig.workflow_cache_work_state,
+    (newWorkState) => {
+      applyExternalWorkState(newWorkState)
+    }
+  )
+
   onSync('workflowStateChanged', (userConfig: UserConfigModel) => {
-    clearPersistTimer()
-    hasPendingPersist = false
-    ignoreNextUpdate.value = true
-    workState.value = userConfig.workflow_cache_work_state
+    applyExternalWorkState(userConfig?.workflow_cache_work_state)
   })
 
   return {

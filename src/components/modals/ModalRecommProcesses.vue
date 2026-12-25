@@ -22,19 +22,6 @@ const expandedBlocks = ref<Record<number, string[]>>({})
 /** (groupId, (itemId, checked)) */
 const completedItems = ref<Record<number, Record<number, boolean>>>({})
 
-watch(showModal, async(newVal, oldVal) => {
-  if (newVal && !oldVal) {
-    expandedBlocks.value = {}; completedItems.value = {}
-    for (let i = 0; i < itemGroups.value.length; i++) {
-      expandedBlocks.value[i] = ['1']
-      completedItems.value[i] = {}
-      itemGroups.value[i].items.forEach(item => {
-        completedItems.value[i][item.id] = false
-      })
-    }
-  }
-})
-
 interface RecommendedProcessesProps {
   craftTargets: ItemInfo[],
   lv1Items: ItemInfo[],
@@ -55,6 +42,19 @@ const itemGroups = computed(() => {
     props.lvBaseItems,
   )
 })
+
+watch(showModal, async (newVal, oldVal) => {
+  if (newVal && !oldVal) {
+    expandedBlocks.value = {}; completedItems.value = {}
+    for (let i = 0; i < itemGroups.value.length; i++) {
+      expandedBlocks.value[i] = ['1']
+      completedItems.value[i] = {}
+      itemGroups.value[i].items.forEach(item => {
+        completedItems.value[i][item.id] = false
+      })
+    }
+  }
+}, { immediate: true })
 
 const getItemName = (itemInfo: ItemInfo) => {
   switch (itemLanguage.value) {

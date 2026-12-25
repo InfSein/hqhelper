@@ -192,6 +192,9 @@ const handleAddWorkflow = () => {
   workState.value.workflows.push(getDefaultWorkflow())
   nextTick(updateHeights)
 }
+watch(() => workState.value.workflows.length, () => {
+  nextTick(updateHeights)
+})
 const showWorkflowsManageModal = ref(false)
 const mountedWorkflowsManageModal = useLazyMount(showWorkflowsManageModal)
 const handleManageWorkflows = () => {

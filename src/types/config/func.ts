@@ -225,6 +225,9 @@ export const fixFuncConfig = (config?: FuncConfigModel) => {
   if (!['loose', 'strict', 'overwrite'].includes(fixed.inventory_sync_reverse_mode)) {
     fixed.inventory_sync_reverse_mode = 'loose'
   }
+  if (!['accumulation', 'cover', 'overwrite'].includes(fixed.workflow_default_join_mode)) {
+    fixed.workflow_default_join_mode = 'accumulation'
+  }
 
   // 核心物品数据已加载时，清理背包与价格缓存中已不存在于数据库的物品 ID
   if (isGameDataLoaded()) {
