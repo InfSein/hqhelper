@@ -94,6 +94,12 @@ router.beforeEach((to, from) => {
 })
 
 router.afterEach((to, _from, failure) => {
+  // 在当前页触发重复导航会取消加载中的异步路由且不经过 beforeEach，需先结束加载状态
+  if (isNavigationFailure(failure, NavigationFailureType.duplicated)) {
+    activeTargetPath = null
+    notifyRouteLoadingFinish()
+    return
+  }
   // 被新导航取消的旧路由结束回调不应提前关闭新路由的加载状态
   if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
   if (activeTargetPath !== null && to.path !== activeTargetPath) return

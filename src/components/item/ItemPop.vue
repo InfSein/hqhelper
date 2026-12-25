@@ -44,6 +44,7 @@ export default defineComponent({
 
     let hoverTimer: ReturnType<typeof setTimeout> | null = null
     let hoveredTarget: Element | null = null
+    let lastPointerType = 'mouse'
 
     const clearHoverTimer = () => {
       if (hoverTimer !== null) {
@@ -70,9 +71,26 @@ export default defineComponent({
 
     const getEffectiveTrigger = () => props.popTrigger || (isMobile.value ? 'click' : 'hover')
 
+    const handlePointerEnter = (e: PointerEvent) => {
+      lastPointerType = e.pointerType || 'mouse'
+    }
+
+    const handlePointerDown = (e: PointerEvent) => {
+      lastPointerType = e.pointerType || 'mouse'
+      // 仅鼠标按下时取消待激活悬停定时器，避免横屏触屏设备轻点时被模拟的按下事件打断悬浮窗弹出
+      if (lastPointerType === 'mouse') {
+        clearHoverTimer()
+      }
+    }
+
     const handleActivateOnHover = (e: MouseEvent) => {
       if (getEffectiveTrigger() !== 'hover' || activated.value) return
       clearHoverTimer()
+      // 平板/横屏手机等触屏设备在 hover 模式下点击无真正悬停过程，直接激活显示
+      if (lastPointerType !== 'mouse') {
+        activated.value = true
+        return
+      }
       hoveredTarget = e.currentTarget instanceof Element ? e.currentTarget : null
       hoverTimer = setTimeout(() => {
         const target = hoveredTarget
@@ -87,12 +105,11 @@ export default defineComponent({
     }
 
     const handleCancelPendingHover = () => {
-      // 鼠标移出或按下点击时取消待激活定时器，防止快速点击在按钮重建瞬间丢失 click 事件
       clearHoverTimer()
     }
 
     const handleActivateOnClick = () => {
-      if (getEffectiveTrigger() === 'click') {
+      if (getEffectiveTrigger() === 'click' || lastPointerType !== 'mouse') {
         clearHoverTimer()
         activated.value = true
       }
@@ -104,9 +121,10 @@ export default defineComponent({
         if (!attached && vnode.type !== Comment) {
           attached = true
           return cloneVNode(vnode, {
+            onPointerenter: handlePointerEnter,
+            onPointerdown: handlePointerDown,
             onMouseenter: handleActivateOnHover,
             onMouseleave: handleCancelPendingHover,
-            onMousedown: handleCancelPendingHover,
             onClick: handleActivateOnClick,
           })
         }

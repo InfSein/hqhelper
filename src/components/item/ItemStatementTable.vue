@@ -72,6 +72,15 @@ const handleNumInputLoop = (row: StatementRow) => {
   }
 }
 
+const handleNumInputBlur = (row: StatementRow) => {
+  // 仅在失焦时将清空后的空值归零，避免输入过程中抢先改写并同时覆盖工作流与进阶报表弹窗
+  const itemId = row.info.id
+  const val = itemsPrepared.value[itemId]
+  if (val === null || val === undefined || !Number.isFinite(val) || val < 0) {
+    itemsPrepared.value[itemId] = 0
+  }
+}
+
 const handleRowClick = (row: StatementRow) => {
   if (selectedItem.value?.id === row.info.id) selectedItem.value = undefined
   else selectedItem.value = row.info
@@ -138,6 +147,7 @@ const handleRowClick = (row: StatementRow) => {
                   :show-button="!isMobile"
                   placeholder="0"
                   @update:value="handleNumInputLoop(item)"
+                  @blur="handleNumInputBlur(item)"
                   @click.stop @mousedown.stop @focus.stop
                 />
               </td>
@@ -182,6 +192,7 @@ const handleRowClick = (row: StatementRow) => {
                   :precision="0"
                   :size="showItemDetails ? 'small' : 'tiny'"
                   button-placement="both"
+                  @blur="handleNumInputBlur(item)"
                   @click.stop @mousedown.stop @focus.stop
                 />
               </td>

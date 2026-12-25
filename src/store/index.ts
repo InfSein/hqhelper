@@ -125,8 +125,11 @@ export const useStore = defineStore('main', {
           this.funcConfig.cache_item_price_histories,
         )
       } else {
-        // 水合未完成前禁止直接写回空缓存，待水合合并后再统一落盘
+        // 水合未完成前禁止直接写回空缓存，待水合合并后再统一落盘；若先前读取失败则触发重试
         pendingPriceCacheWrite = true
+        if (!priceCacheHydratePromise) {
+          void this.hydratePriceCache()
+        }
       }
     },
     reloadFuncConfig() {
@@ -153,6 +156,9 @@ export const useStore = defineStore('main', {
           )
         } else {
           pendingPriceCacheWrite = true
+          if (!priceCacheHydratePromise) {
+            void this.hydratePriceCache()
+          }
         }
       })
     },
@@ -174,20 +180,27 @@ export const useStore = defineStore('main', {
           return
         }
 
-        const cached = await readPriceCacheFromIdb()
-        if (cached) {
-          // 合并 IDB 缓存时保留内存中已写入的新查价，避免旧缓存覆盖最新数据
-          for (const idStr in cached.prices) {
-            const id = Number(idStr)
-            if (this.funcConfig.cache_item_prices[id] === undefined) {
-              this.funcConfig.cache_item_prices[id] = cached.prices[id]
-            }
+        const readResult = await readPriceCacheFromIdb()
+        if (!readResult.ok) {
+          // 读取失败时不放开 IDB 写入，避免后续重试成功时用不完整内存覆盖旧缓存；若非环境不支持则允许后续重试水合
+          if (!readResult.unavailable) {
+            priceCacheHydratePromise = null
           }
-          for (const idStr in cached.histories) {
-            const id = Number(idStr)
-            if (this.funcConfig.cache_item_price_histories[id] === undefined) {
-              this.funcConfig.cache_item_price_histories[id] = cached.histories[id]
-            }
+          return
+        }
+
+        const cached = readResult.data
+        // 合并 IDB 缓存时保留内存中已写入的新查价，避免旧缓存覆盖最新数据
+        for (const idStr in cached.prices) {
+          const id = Number(idStr)
+          if (this.funcConfig.cache_item_prices[id] === undefined) {
+            this.funcConfig.cache_item_prices[id] = cached.prices[id]
+          }
+        }
+        for (const idStr in cached.histories) {
+          const id = Number(idStr)
+          if (this.funcConfig.cache_item_price_histories[id] === undefined) {
+            this.funcConfig.cache_item_price_histories[id] = cached.histories[id]
           }
         }
 

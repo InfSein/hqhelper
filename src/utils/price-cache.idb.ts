@@ -41,9 +41,13 @@ export interface PersistedPriceCache {
   histories: Record<number, ApiPriceHistoryInfo>
 }
 
-/** 从 IndexedDB 读取物品价格与历史缓存 */
-export const readPriceCacheFromIdb = async (): Promise<PersistedPriceCache | null> => {
-  if (!canUseIdb()) return null
+export type ReadPriceCacheResult =
+  | { ok: true; data: PersistedPriceCache }
+  | { ok: false; unavailable?: boolean }
+
+/** 从 IndexedDB 读取物品价格与历史缓存（区分“无缓存”与“读取失败”） */
+export const readPriceCacheFromIdb = async (): Promise<ReadPriceCacheResult> => {
+  if (!canUseIdb()) return { ok: false, unavailable: true }
   try {
     const db = await getDb()
     const [prices, histories] = await Promise.all([
@@ -51,12 +55,15 @@ export const readPriceCacheFromIdb = async (): Promise<PersistedPriceCache | nul
       db.get(STORE_NAME, KEY_HISTORIES) as Promise<Record<number, ApiPriceHistoryInfo> | undefined>,
     ])
     return {
-      prices: prices && typeof prices === 'object' ? prices : {},
-      histories: histories && typeof histories === 'object' ? histories : {},
+      ok: true,
+      data: {
+        prices: prices && typeof prices === 'object' ? prices : {},
+        histories: histories && typeof histories === 'object' ? histories : {},
+      },
     }
   } catch (err) {
     console.warn('[PriceCacheIDB] 读取价格缓存失败:', err)
-    return null
+    return { ok: false }
   }
 }
 

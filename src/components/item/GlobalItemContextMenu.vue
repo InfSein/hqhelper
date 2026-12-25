@@ -52,9 +52,9 @@ const {
   resetGlobalItemContextMenu,
 } = useGlobalItemContextMenuState()
 
-// 路由切换时自动关闭全局右键菜单并清理旧页面的上下文回调
+// 仅在实际切换页面路径时关闭全局右键菜单并延迟释放旧上下文（避免仅改 query 时误关）
 watch(
-  () => route.fullPath,
+  () => route.path,
   () => {
     resetGlobalItemContextMenu()
   }
@@ -386,6 +386,8 @@ const dropdownOptions = computed(() => {
 })
 
 const handleSelect = (_key: string | number, option: any) => {
+  // 退场动画期间忽略点击，防止触发已切换页面的过期回调
+  if (!showDropdown.value) return
   closeGlobalItemContextMenu()
   option?.click?.()
 }

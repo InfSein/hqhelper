@@ -1,3 +1,8 @@
+<script lang="ts">
+// 跨页面重挂载共享当前窗口已应用的置顶态，避免悬浮窗内切页返回后误反转置顶状态
+let appliedWindowPinned = false
+</script>
+
 <script setup lang="ts">
 import {
   AccessAlarmsOutlined,
@@ -259,8 +264,7 @@ const itemSortOptions = computed(() => {
   ]
 })
 
-// 记录已应用到宿主窗口的置顶态，确保悬浮窗重启恢复缓存 pinWindow=true 时立即同步置顶且不反相
-let appliedWindowPinned = false
+// 确保悬浮窗重启或重挂载恢复缓存 pinWindow=true 时同步窗口置顶且不反相
 watch(
   [() => workState.value.pinWindow, canPinWindow],
   ([pinned, canPin]) => {
