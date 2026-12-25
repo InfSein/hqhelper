@@ -119,6 +119,8 @@ export const useStore = defineStore('main', {
     setFuncConfig(value: FuncConfigModel) {
       cancelPendingPersist('func')
       const prevServer = this.funcConfig.universalis_server
+      const prevPrices = this.funcConfig.cache_item_prices
+      const prevHistories = this.funcConfig.cache_item_price_histories
       const nextConfig = fixFuncConfig(value)
       const serverChanged = nextConfig.universalis_server !== prevServer
       if (serverChanged) {
@@ -130,6 +132,24 @@ export const useStore = defineStore('main', {
         priceCacheReady = true
         pendingPriceCacheWrite = false
         priceCacheHydratePromise = Promise.resolve()
+      } else {
+        // 未切换物价服务器时，合并保留内存中已有的物价/历史缓存，防止设置/背包弹窗或跨窗口同步用空快照覆盖清空缓存
+        if (hasAnyKey(prevPrices)) {
+          for (const idStr in prevPrices) {
+            const id = Number(idStr)
+            if (nextConfig.cache_item_prices[id] === undefined) {
+              nextConfig.cache_item_prices[id] = prevPrices[id]
+            }
+          }
+        }
+        if (hasAnyKey(prevHistories)) {
+          for (const idStr in prevHistories) {
+            const id = Number(idStr)
+            if (nextConfig.cache_item_price_histories[id] === undefined) {
+              nextConfig.cache_item_price_histories[id] = prevHistories[id]
+            }
+          }
+        }
       }
       this.funcConfig = nextConfig
       setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))

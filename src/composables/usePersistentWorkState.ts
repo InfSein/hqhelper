@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue'
+import { ref, toRaw, watch, type Ref } from 'vue'
 import { useStore } from '@/store'
 import type { UserConfigModel } from '@/types/config/user'
 
@@ -20,7 +20,8 @@ const hasContent = (val: unknown): boolean => {
 
 /**
  * 统一的工作状态持久化 Composable：
- * 替代各页面重复的深度监听与 JSON.stringify 判空，配合 Store 层统一防抖异步落盘。
+ * 替代各页面重复的深度监听与 JSON.stringify 判空，配合 Store 层统一防抖异步落盘；
+ * 同时双向同步外部弹窗或全局右键菜单对同一状态字段的修改，避免本地旧副本覆盖新数据。
  */
 export function usePersistentWorkState<K extends WorkStateCacheKey>(
   cacheKey: K,
@@ -37,13 +38,29 @@ export function usePersistentWorkState<K extends WorkStateCacheKey>(
   ) as Ref<UserConfigModel[K]>
 
   if (!disabled) {
+    let ignoreNextWrite = false
+
     watch(
       workState,
       (val) => {
+        if (ignoreNextWrite) {
+          ignoreNextWrite = false
+          return
+        }
         if (val) {
           store.userConfig[cacheKey] = val
           store.updateUserConfig()
         }
+      },
+      { deep: true },
+    )
+
+    watch(
+      () => store.userConfig[cacheKey],
+      (newVal) => {
+        if (!newVal || toRaw(newVal) === toRaw(workState.value)) return
+        ignoreNextWrite = true
+        workState.value = fixFn(newVal)
       },
       { deep: true },
     )

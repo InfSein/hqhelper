@@ -125,11 +125,10 @@ const handleAppUpdate = (
   _cloudConfig: CloudConfigModel | undefined,
   _mainCache: MainCacheModel | undefined
 ) => {
-  // Update store
+  // Update store（功能配置统一走 setFuncConfig，确保未切服时保留内存中已有物价缓存）
   store.userConfig = fixUserConfig(_userConfig)
   store.updateUserConfig()
-  store.funcConfig = fixFuncConfig(_funcConfig)
-  store.updateFuncConfig()
+  store.setFuncConfig(fixFuncConfig(_funcConfig))
   store.cloudConfig = fixCloudConfig(_cloudConfig)
   store.updateCloudConfig()
   store.mainCache = fixMainCache(_mainCache)
