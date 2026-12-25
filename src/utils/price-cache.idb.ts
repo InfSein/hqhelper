@@ -67,12 +67,12 @@ export const readPriceCacheFromIdb = async (): Promise<ReadPriceCacheResult> => 
   }
 }
 
-/** 将物品价格与历史缓存异步写入 IndexedDB（不占用 localStorage 5MB 配额） */
+/** 将物品价格与历史缓存异步写入 IndexedDB（不占用 localStorage 5MB 配额），返回是否写入成功 */
 export const writePriceCacheToIdb = async (
   prices: Record<number, ItemPriceInfo>,
   histories: Record<number, ApiPriceHistoryInfo>,
-): Promise<void> => {
-  if (!canUseIdb()) return
+): Promise<boolean> => {
+  if (!canUseIdb()) return false
   try {
     const db = await getDb()
     const tx = db.transaction(STORE_NAME, 'readwrite')
@@ -81,7 +81,9 @@ export const writePriceCacheToIdb = async (
       tx.store.put(toPlainJson(histories), KEY_HISTORIES),
       tx.done,
     ])
+    return true
   } catch (err) {
     console.warn('[PriceCacheIDB] 写入价格缓存失败:', err)
+    return false
   }
 }

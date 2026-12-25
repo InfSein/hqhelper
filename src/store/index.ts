@@ -80,6 +80,7 @@ let priceCacheReady = false
 let priceCacheHydratePromise: Promise<void> | null = null
 let pendingPriceCacheWrite = false
 let hasLegacyLocalStoragePriceCache = false
+let priceCacheEpoch = 0
 
 export const useStore = defineStore('main', {
   state: () => {
@@ -117,7 +118,20 @@ export const useStore = defineStore('main', {
     },
     setFuncConfig(value: FuncConfigModel) {
       cancelPendingPersist('func')
-      this.funcConfig = fixFuncConfig(value)
+      const prevServer = this.funcConfig.universalis_server
+      const nextConfig = fixFuncConfig(value)
+      const serverChanged = nextConfig.universalis_server !== prevServer
+      if (serverChanged) {
+        // 切换物价服务器时作废旧水合任务并清空旧服务器价格与历史缓存，避免后续水合将旧区物价“复活”
+        nextConfig.cache_item_prices = {}
+        nextConfig.cache_item_price_histories = {}
+        priceCacheEpoch += 1
+        hasLegacyLocalStoragePriceCache = false
+        priceCacheReady = true
+        pendingPriceCacheWrite = false
+        priceCacheHydratePromise = Promise.resolve()
+      }
+      this.funcConfig = nextConfig
       setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
       if (priceCacheReady) {
         void writePriceCacheToIdb(
@@ -167,13 +181,22 @@ export const useStore = defineStore('main', {
       if (priceCacheHydratePromise) return priceCacheHydratePromise
 
       priceCacheHydratePromise = (async () => {
+        const startEpoch = priceCacheEpoch
         if (hasLegacyLocalStoragePriceCache) {
           // 仅在启动初始读取时 localStorage 确实存在旧版价格缓存才执行迁移，避免误将水合前新查价当成全量旧缓存
-          hasLegacyLocalStoragePriceCache = false
-          await writePriceCacheToIdb(
+          const written = await writePriceCacheToIdb(
             this.funcConfig.cache_item_prices,
             this.funcConfig.cache_item_price_histories,
           )
+          if (startEpoch !== priceCacheEpoch) return
+          if (!written) {
+            // 迁移写入失败或环境不支持 IDB 时保留 localStorage 旧缓存，避免丢失数据；IDB 可用时允许后续重试
+            if (typeof window !== 'undefined' && 'indexedDB' in window) {
+              priceCacheHydratePromise = null
+            }
+            return
+          }
+          hasLegacyLocalStoragePriceCache = false
           setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
           priceCacheReady = true
           pendingPriceCacheWrite = false
@@ -181,6 +204,7 @@ export const useStore = defineStore('main', {
         }
 
         const readResult = await readPriceCacheFromIdb()
+        if (startEpoch !== priceCacheEpoch) return
         if (!readResult.ok) {
           // 读取失败时不放开 IDB 写入，避免后续重试成功时用不完整内存覆盖旧缓存；若非环境不支持则允许后续重试水合
           if (!readResult.unavailable) {

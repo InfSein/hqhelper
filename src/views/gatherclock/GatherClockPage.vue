@@ -1,6 +1,24 @@
 <script lang="ts">
-// 跨页面重挂载共享当前窗口已应用的置顶态，避免悬浮窗内切页返回后误反转置顶状态
-let appliedWindowPinned = false
+// 将当前窗口已应用的置顶态保存在 sessionStorage（同窗口内切页与 location.reload 均保留，新开窗口自动重置）
+const WINDOW_PINNED_SESSION_KEY = 'hqhelper_gatherclock_window_pinned'
+let appliedWindowPinnedFallback = false
+
+const readAppliedWindowPinned = (): boolean => {
+  try {
+    return window.sessionStorage.getItem(WINDOW_PINNED_SESSION_KEY) === '1'
+  } catch {
+    return appliedWindowPinnedFallback
+  }
+}
+
+const writeAppliedWindowPinned = (pinned: boolean) => {
+  appliedWindowPinnedFallback = pinned
+  try {
+    window.sessionStorage.setItem(WINDOW_PINNED_SESSION_KEY, pinned ? '1' : '0')
+  } catch {
+    // 受限环境下回退到模块级内存记录
+  }
+}
 </script>
 
 <script setup lang="ts">
@@ -264,14 +282,14 @@ const itemSortOptions = computed(() => {
   ]
 })
 
-// 确保悬浮窗重启或重挂载恢复缓存 pinWindow=true 时同步窗口置顶且不反相
+// 确保悬浮窗重启、重挂载或窗口内刷新恢复缓存 pinWindow=true 时同步窗口置顶且不反相
 watch(
   [() => workState.value.pinWindow, canPinWindow],
   ([pinned, canPin]) => {
     if (!canPin) return
     const nextPinned = Boolean(pinned)
-    if (nextPinned !== appliedWindowPinned) {
-      appliedWindowPinned = nextPinned
+    if (nextPinned !== readAppliedWindowPinned()) {
+      writeAppliedWindowPinned(nextPinned)
       window.electronAPI!.toggleAlwaysOnTop()
     }
   },

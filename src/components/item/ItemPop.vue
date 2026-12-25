@@ -85,12 +85,9 @@ export default defineComponent({
 
     const handleActivateOnHover = (e: MouseEvent) => {
       if (getEffectiveTrigger() !== 'hover' || activated.value) return
+      // 触屏/手写笔设备统一交由 click 阶段激活，避免在模拟 mouseenter 阶段重建触发节点吞掉首次点击动作
+      if (lastPointerType !== 'mouse') return
       clearHoverTimer()
-      // 平板/横屏手机等触屏设备在 hover 模式下点击无真正悬停过程，直接激活显示
-      if (lastPointerType !== 'mouse') {
-        activated.value = true
-        return
-      }
       hoveredTarget = e.currentTarget instanceof Element ? e.currentTarget : null
       hoverTimer = setTimeout(() => {
         const target = hoveredTarget
@@ -109,7 +106,9 @@ export default defineComponent({
     }
 
     const handleActivateOnClick = () => {
-      if (getEffectiveTrigger() === 'click' || lastPointerType !== 'mouse') {
+      const effectiveTrigger = getEffectiveTrigger()
+      if (effectiveTrigger === 'manual' || activated.value) return
+      if (effectiveTrigger === 'click' || lastPointerType !== 'mouse') {
         clearHoverTimer()
         activated.value = true
       }
