@@ -194,6 +194,8 @@ const dialogRef = ref<InstanceType<typeof Dialog> | null>(null)
 const appBg = ref('')
 
 onMounted(async () => {
+  // 尽早异步水合 IndexedDB 物品价格缓存（不阻塞首屏，避免等待 500ms 产生写入竞态）
+  void store.hydratePriceCache()
   // 注册对话框
   if (dialogRef.value) {
     registerDialogProvider(dialogRef.value)
@@ -217,8 +219,6 @@ onMounted(async () => {
   // 处理 UI
   updateDraggableArea()
   window.addEventListener('resize', updateDraggableArea)
-  // 后台水合 IndexedDB 物品价格缓存（不阻塞首屏）
-  void store.hydratePriceCache()
   // 加载背景
   appBg.value = await getAppBackground(store.userConfig.custom_background)
   // 后台静默预载当前物品描述

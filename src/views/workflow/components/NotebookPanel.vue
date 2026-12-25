@@ -51,9 +51,9 @@ import { decodeShareCode } from '@/tools/shareCode'
 import AppStatus from '@/constants/app'
 
 const store = useStore()
-const { t } = useLocale()
+const { t, currentLocale } = useLocale()
 const { isMobile } = useResponsive()
-const { uiLanguage, itemLanguage } = useConfig()
+const { itemLanguage } = useConfig()
 const { confirmWarning, alertInfo } = useDialog()
 const NAIVE_UI_MESSAGE = useMessage()
 
@@ -87,7 +87,8 @@ const scrollToTop = () => {
 /** 制作笔记排序规则（抽离为独立基础类型 computed，避免 userConfig 其他字段变动误触发配方分组重算） */
 const notebookSortBy = computed(() => store.userConfig.notebook_item_sortby || 'recipeOrder')
 
-const { notebookGroups } = useNotebookIndex(uiLanguage, itemLanguage, notebookSortBy, t)
+// 使用 vue-i18n 实际已生效的 currentLocale 作为缓存键，避免热切换语言时异步语言包未就绪就写入脏缓存
+const { notebookGroups } = useNotebookIndex(currentLocale, itemLanguage, notebookSortBy, t)
 
 const currGroup = computed(() => notebookGroups.value[props.selectedJob])
 const currMenus = computed(() => currGroup.value?.menus?.[props.selectedMenu] ?? {})

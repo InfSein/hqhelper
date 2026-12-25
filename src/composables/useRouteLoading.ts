@@ -33,6 +33,7 @@ export const notifyRouteLoadingStart = () => {
 
 /** 路由切换完成 */
 export const notifyRouteLoadingFinish = () => {
+  if (!navigating) return
   navigating = false
   clearOverlayTimer()
   isRouteLoading.value = false
@@ -41,6 +42,7 @@ export const notifyRouteLoadingFinish = () => {
 
 /** 路由加载失败 */
 export const notifyRouteLoadingError = () => {
+  if (!navigating) return
   navigating = false
   clearOverlayTimer()
   isRouteLoading.value = false

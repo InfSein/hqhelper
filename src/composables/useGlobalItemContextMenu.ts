@@ -59,6 +59,13 @@ export const closeGlobalItemContextMenu = () => {
   showDropdown.value = false
 }
 
+/** 路由切换时关闭菜单并释放已卸载页面的上下文回调 */
+export const resetGlobalItemContextMenu = () => {
+  showDropdown.value = false
+  activeItem.value = null
+  activeContext.value = {}
+}
+
 export const useGlobalItemContextMenuState = () => ({
   showDropdown,
   hasOpenedDropdown,
@@ -67,6 +74,7 @@ export const useGlobalItemContextMenuState = () => ({
   activeItem,
   activeContext,
   closeGlobalItemContextMenu,
+  resetGlobalItemContextMenu,
 })
 
 /**

@@ -76,15 +76,24 @@ const hasAnyKey = (obj?: Record<number, unknown>): boolean => {
   return false
 }
 
-let priceCacheHydrated = false
+let priceCacheReady = false
+let priceCacheHydratePromise: Promise<void> | null = null
+let pendingPriceCacheWrite = false
+let hasLegacyLocalStoragePriceCache = false
 
 export const useStore = defineStore('main', {
-  state: () => ({
-    userConfig: fixUserConfig(getItem<UserConfigModel>(StorageKeys.UserConfig)),
-    funcConfig: fixFuncConfig(getItem<FuncConfigModel>(StorageKeys.FuncConfig)),
-    cloudConfig: fixCloudConfig(getItem<CloudConfigModel>(StorageKeys.CloudConfig)),
-    mainCache: fixMainCache(getItem<MainCacheModel>(StorageKeys.MainCache)),
-  }),
+  state: () => {
+    const initialFuncConfig = fixFuncConfig(getItem<FuncConfigModel>(StorageKeys.FuncConfig))
+    hasLegacyLocalStoragePriceCache =
+      hasAnyKey(initialFuncConfig.cache_item_prices) ||
+      hasAnyKey(initialFuncConfig.cache_item_price_histories)
+    return {
+      userConfig: fixUserConfig(getItem<UserConfigModel>(StorageKeys.UserConfig)),
+      funcConfig: initialFuncConfig,
+      cloudConfig: fixCloudConfig(getItem<CloudConfigModel>(StorageKeys.CloudConfig)),
+      mainCache: fixMainCache(getItem<MainCacheModel>(StorageKeys.MainCache)),
+    }
+  },
   actions: {
     setUserConfig(value: UserConfigModel) {
       cancelPendingPersist('user')
@@ -95,7 +104,12 @@ export const useStore = defineStore('main', {
       cancelPendingPersist('user')
       this.userConfig = fixUserConfig(getItem<UserConfigModel>(StorageKeys.UserConfig))
     },
-    updateUserConfig() {
+    updateUserConfig(immediate = false) {
+      if (immediate) {
+        cancelPendingPersist('user')
+        setItem(StorageKeys.UserConfig, packUserConfigForStorage(this.userConfig))
+        return
+      }
       // 原地修改后防抖落盘，避免高频操作反复同步序列化整个 userConfig
       scheduleDebouncedPersist('user', () => {
         setItem(StorageKeys.UserConfig, packUserConfigForStorage(this.userConfig))
@@ -105,10 +119,15 @@ export const useStore = defineStore('main', {
       cancelPendingPersist('func')
       this.funcConfig = fixFuncConfig(value)
       setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
-      void writePriceCacheToIdb(
-        this.funcConfig.cache_item_prices,
-        this.funcConfig.cache_item_price_histories,
-      )
+      if (priceCacheReady) {
+        void writePriceCacheToIdb(
+          this.funcConfig.cache_item_prices,
+          this.funcConfig.cache_item_price_histories,
+        )
+      } else {
+        // 水合未完成前禁止直接写回空缓存，待水合合并后再统一落盘
+        pendingPriceCacheWrite = true
+      }
     },
     reloadFuncConfig() {
       cancelPendingPersist('func')
@@ -127,38 +146,62 @@ export const useStore = defineStore('main', {
       // 原地修改后防抖落盘；价格缓存异步写入 IndexedDB，不再替换根引用触发全应用雪崩重算
       scheduleDebouncedPersist('func', () => {
         setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
-        void writePriceCacheToIdb(
-          this.funcConfig.cache_item_prices,
-          this.funcConfig.cache_item_price_histories,
-        )
+        if (priceCacheReady) {
+          void writePriceCacheToIdb(
+            this.funcConfig.cache_item_prices,
+            this.funcConfig.cache_item_price_histories,
+          )
+        } else {
+          pendingPriceCacheWrite = true
+        }
       })
     },
     /** 启动时异步水合价格缓存，并自动将旧版 localStorage 中的价格缓存平滑迁移至 IndexedDB */
-    async hydratePriceCache() {
-      if (priceCacheHydrated) return
-      priceCacheHydrated = true
+    hydratePriceCache() {
+      if (priceCacheHydratePromise) return priceCacheHydratePromise
 
-      const hasLegacyPrices = hasAnyKey(this.funcConfig.cache_item_prices)
-      const hasLegacyHistories = hasAnyKey(this.funcConfig.cache_item_price_histories)
+      priceCacheHydratePromise = (async () => {
+        if (hasLegacyLocalStoragePriceCache) {
+          // 仅在启动初始读取时 localStorage 确实存在旧版价格缓存才执行迁移，避免误将水合前新查价当成全量旧缓存
+          hasLegacyLocalStoragePriceCache = false
+          await writePriceCacheToIdb(
+            this.funcConfig.cache_item_prices,
+            this.funcConfig.cache_item_price_histories,
+          )
+          setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
+          priceCacheReady = true
+          pendingPriceCacheWrite = false
+          return
+        }
 
-      if (hasLegacyPrices || hasLegacyHistories) {
-        // 旧版 localStorage 存在价格缓存：迁移至 IndexedDB 并清理 localStorage 中的冗余缓存
-        await writePriceCacheToIdb(
-          this.funcConfig.cache_item_prices,
-          this.funcConfig.cache_item_price_histories,
-        )
-        setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
-        return
-      }
+        const cached = await readPriceCacheFromIdb()
+        if (cached) {
+          // 合并 IDB 缓存时保留内存中已写入的新查价，避免旧缓存覆盖最新数据
+          for (const idStr in cached.prices) {
+            const id = Number(idStr)
+            if (this.funcConfig.cache_item_prices[id] === undefined) {
+              this.funcConfig.cache_item_prices[id] = cached.prices[id]
+            }
+          }
+          for (const idStr in cached.histories) {
+            const id = Number(idStr)
+            if (this.funcConfig.cache_item_price_histories[id] === undefined) {
+              this.funcConfig.cache_item_price_histories[id] = cached.histories[id]
+            }
+          }
+        }
 
-      const cached = await readPriceCacheFromIdb()
-      if (!cached) return
-      if (hasAnyKey(cached.prices)) {
-        Object.assign(this.funcConfig.cache_item_prices, cached.prices)
-      }
-      if (hasAnyKey(cached.histories)) {
-        Object.assign(this.funcConfig.cache_item_price_histories, cached.histories)
-      }
+        priceCacheReady = true
+        if (pendingPriceCacheWrite) {
+          pendingPriceCacheWrite = false
+          void writePriceCacheToIdb(
+            this.funcConfig.cache_item_prices,
+            this.funcConfig.cache_item_price_histories,
+          )
+        }
+      })()
+
+      return priceCacheHydratePromise
     },
     setCloudConfig(value: CloudConfigModel) {
       cancelPendingPersist('cloud')

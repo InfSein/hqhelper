@@ -49,7 +49,16 @@ const {
   activeItem,
   activeContext,
   closeGlobalItemContextMenu,
+  resetGlobalItemContextMenu,
 } = useGlobalItemContextMenuState()
+
+// 路由切换时自动关闭全局右键菜单并清理旧页面的上下文回调
+watch(
+  () => route.fullPath,
+  () => {
+    resetGlobalItemContextMenu()
+  }
+)
 
 onMounted(() => {
   registerItemCopyNotifier((ok, successMessage) => {

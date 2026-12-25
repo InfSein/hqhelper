@@ -57,10 +57,20 @@ export function useWorkflowStatistics(currentWorkflow: ComputedRef<Workflow>) {
   ) => {
     for (const item of items) {
       const val = bucket[item.id]
-      if (val === undefined) {
+      if (val === undefined || val === null || !Number.isFinite(val) || val < 0) {
         bucket[item.id] = 0
       } else if (val > item.amount) {
         bucket[item.id] = item.amount
+      }
+    }
+  }
+
+  const normalizePreparedBucket = (bucket: Record<number, number>) => {
+    for (const idStr in bucket) {
+      const id = Number(idStr)
+      const val = bucket[id]
+      if (val === null || val === undefined || !Number.isFinite(val) || val < 0) {
+        bucket[id] = 0
       }
     }
   }
@@ -96,6 +106,18 @@ export function useWorkflowStatistics(currentWorkflow: ComputedRef<Workflow>) {
   watch(statementData, () => {
     fixPreparedItems()
   })
+
+  // 清空输入框时 Naive UI 会写入 null，此处仅原地归零，保持 Record<number, number> 数据约定
+  watch(
+    () => currentWorkflow.value.preparedItems,
+    (prepared) => {
+      if (!prepared) return
+      normalizePreparedBucket(prepared.craftTarget)
+      normalizePreparedBucket(prepared.materialsLv1)
+      normalizePreparedBucket(prepared.materialsLvBase)
+    },
+    { deep: true },
+  )
 
   watch(recommProcessGroups, () => {
     fixRecommMaps()

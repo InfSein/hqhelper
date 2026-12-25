@@ -14,6 +14,8 @@ export interface XivFARImageProps {
 
 // 所有懒加载图标共享同一个 IntersectionObserver，避免列表切换时批量创建与销毁上百个观察器实例
 const observerCallbacks = new WeakMap<Element, () => void>()
+// 记录本次会话已加载完成的图标地址，组件重建时直接渲染避免闪现占位块
+const loadedImageUrls = new Set<string>()
 let sharedObserver: IntersectionObserver | null = null
 
 const getSharedObserver = (): IntersectionObserver | null => {
@@ -49,22 +51,30 @@ const props = withDefaults(defineProps<XivFARImageProps>(), {
   lazy: true,
 })
 
+const imgSrc = computed(() => {
+  return typeof props.src === 'string' ? props.src : (props.src?.iconUrl || '')
+})
+
 const containerRef = ref<HTMLElement | null>(null)
 const imgRef = ref<HTMLImageElement | null>(null)
-const isLoaded = ref(false)
+const initialLoaded = !!imgSrc.value && loadedImageUrls.has(imgSrc.value)
+const isLoaded = ref(initialLoaded)
 const loadFailed = ref(false)
-const isIntersected = ref(!props.lazy)
+const isIntersected = ref(!props.lazy || initialLoaded)
 
 let observedEl: HTMLElement | null = null
 
 const checkImgComplete = () => {
   if (imgRef.value?.complete && imgRef.value.naturalWidth > 0) {
+    if (imgSrc.value) {
+      loadedImageUrls.add(imgSrc.value)
+    }
     isLoaded.value = true
   }
 }
 
 onMounted(() => {
-  if (props.lazy && containerRef.value) {
+  if (!isIntersected.value && props.lazy && containerRef.value) {
     const observer = getSharedObserver()
     if (observer) {
       observedEl = containerRef.value
@@ -91,10 +101,6 @@ onUnmounted(() => {
   }
 })
 
-const imgSrc = computed(() => {
-  return typeof props.src === 'string' ? props.src : (props.src?.iconUrl || '')
-})
-
 const fallbackAlt = computed(() => {
   if (props.alt) return props.alt
   if (typeof props.src === 'string') return '-'
@@ -105,14 +111,21 @@ watch(
   imgSrc,
   (newSrc, oldSrc) => {
     if (newSrc !== oldSrc) {
-      isLoaded.value = false
+      const cached = !!newSrc && loadedImageUrls.has(newSrc)
+      isLoaded.value = cached
       loadFailed.value = false
+      if (cached) {
+        isIntersected.value = true
+      }
       nextTick(checkImgComplete)
     }
   }
 )
 
 const onImageLoad = () => {
+  if (imgSrc.value) {
+    loadedImageUrls.add(imgSrc.value)
+  }
   isLoaded.value = true
 }
 

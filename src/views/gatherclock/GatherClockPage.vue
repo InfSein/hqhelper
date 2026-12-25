@@ -259,15 +259,19 @@ const itemSortOptions = computed(() => {
   ]
 })
 
+// 记录已应用到宿主窗口的置顶态，确保悬浮窗重启恢复缓存 pinWindow=true 时立即同步置顶且不反相
+let appliedWindowPinned = false
 watch(
-  () => workState.value.pinWindow,
-  (newVal, oldVal) => {
-    if (canPinWindow.value) {
-      if ((!oldVal && newVal) || (oldVal && !newVal)) {
-        window.electronAPI!.toggleAlwaysOnTop()
-      }
+  [() => workState.value.pinWindow, canPinWindow],
+  ([pinned, canPin]) => {
+    if (!canPin) return
+    const nextPinned = Boolean(pinned)
+    if (nextPinned !== appliedWindowPinned) {
+      appliedWindowPinned = nextPinned
+      window.electronAPI!.toggleAlwaysOnTop()
     }
-  }
+  },
+  { immediate: true }
 )
 
 const handleGlobalKeydown = (e: KeyboardEvent) => {

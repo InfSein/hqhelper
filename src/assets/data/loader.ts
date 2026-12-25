@@ -184,12 +184,17 @@ export const initGameData = (
   coreInitPromise = (async () => {
     const cached = await readCachedCoreData(coreHash)
     if (cached) {
-      hydrateCompactItems(JSON.parse(cached.itemsJson) as any[][])
-      hydrateCompactRecipes(JSON.parse(cached.recipesJson) as any[][])
-      hydrateAuxData(JSON.parse(cached.auxJson) as AuxShardPayload)
-      coreDataLoaded = true
-      onProgress?.(total, total)
-      return
+      try {
+        hydrateCompactItems(JSON.parse(cached.itemsJson) as any[][])
+        hydrateCompactRecipes(JSON.parse(cached.recipesJson) as any[][])
+        hydrateAuxData(JSON.parse(cached.auxJson) as AuxShardPayload)
+        coreDataLoaded = true
+        onProgress?.(total, total)
+        return
+      } catch (err) {
+        // 本地缓存 JSON 损坏时自动回退至网络分片加载并覆写修复缓存
+        console.warn('[GameDataLoader] 解析本地核心数据缓存失败，回退至网络加载:', err)
+      }
     }
 
     let loaded = 0

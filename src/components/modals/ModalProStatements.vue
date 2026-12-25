@@ -29,11 +29,38 @@ interface ModalProStatementsProps {
 }
 const props = defineProps<ModalProStatementsProps>()
 
+let hasOnLoadRun = false
+let pendingInventorySync = false
+
+const syncInventoryIfEnabled = () => {
+  if (store.funcConfig.inventory_statement_enable_sync || store.funcConfig.inventory_use_plugin_data) {
+    if (proStatementInstace?.value?.setPreparedItemsByInventory) {
+      proStatementInstace.value.setPreparedItemsByInventory()
+    } else {
+      console.error('proStatementInstace not found')
+    }
+  }
+}
+
 const onLoad = async () => {
   itemsPrepared.value.craftTarget = fixMap(itemsPrepared.value.craftTarget, proStatementData.value.targetItems)
   itemsPrepared.value.materialsLv1 = fixMap(itemsPrepared.value.materialsLv1, proStatementData.value.lv1Items)
   itemsPrepared.value.materialsLvBase = fixMap(itemsPrepared.value.materialsLvBase, proStatementData.value.baseItems)
+  hasOnLoadRun = true
+  // 懒挂载首次打开时，子组件 CraftStatementsPro 可能先于 MyModal 触发 @loaded；待初始化完 itemsPrepared 后补跑库存同步
+  if (pendingInventorySync) {
+    pendingInventorySync = false
+    await nextTick()
+    syncInventoryIfEnabled()
+  }
 }
+
+watch(showModal, (visible) => {
+  if (!visible) {
+    hasOnLoadRun = false
+    pendingInventorySync = false
+  }
+})
 
 /** 记录已经准备了的物品 */
 const itemsPrepared = ref({
@@ -109,13 +136,11 @@ onBeforeUnmount(() => {
 })
 
 const handleStatementLoaded = () => {
-  if (store.funcConfig.inventory_statement_enable_sync || store.funcConfig.inventory_use_plugin_data) {
-    if (proStatementInstace?.value?.setPreparedItemsByInventory) {
-      proStatementInstace.value.setPreparedItemsByInventory()
-    } else {
-      console.error('proStatementInstace not found')
-    }
+  if (!hasOnLoadRun) {
+    pendingInventorySync = true
+    return
   }
+  syncInventoryIfEnabled()
 }
 
 const handleSettingButtonClick = () => {
