@@ -82,6 +82,11 @@ let pendingPriceCacheWrite = false
 let hasLegacyLocalStoragePriceCache = false
 let priceCacheEpoch = 0
 
+/** 序列化 FuncConfig 供 localStorage 落盘：旧版价格缓存尚未完成 IDB 迁移前暂不剥离，避免提前丢失 */
+const serializeFuncConfigForStorage = (config: FuncConfigModel): FuncConfigModel => {
+  return hasLegacyLocalStoragePriceCache ? config : packFuncConfigForStorage(config)
+}
+
 export const useStore = defineStore('main', {
   state: () => {
     const initialFuncConfig = fixFuncConfig(getItem<FuncConfigModel>(StorageKeys.FuncConfig))
@@ -133,26 +138,30 @@ export const useStore = defineStore('main', {
         pendingPriceCacheWrite = false
         priceCacheHydratePromise = Promise.resolve()
       } else {
-        // 未切换物价服务器时，合并保留内存中已有的物价/历史缓存，防止设置/背包弹窗或跨窗口同步用空快照覆盖清空缓存
+        // 未切换物价服务器时，合并保留内存中已有或更新的物价/历史缓存，防止旧快照覆盖新价格或清空缓存
         if (hasAnyKey(prevPrices)) {
           for (const idStr in prevPrices) {
             const id = Number(idStr)
-            if (nextConfig.cache_item_prices[id] === undefined) {
-              nextConfig.cache_item_prices[id] = prevPrices[id]
+            const prevEntry = prevPrices[id]
+            const nextEntry = nextConfig.cache_item_prices[id]
+            if (nextEntry === undefined || (prevEntry?.updateTime ?? 0) > (nextEntry?.updateTime ?? 0)) {
+              nextConfig.cache_item_prices[id] = prevEntry
             }
           }
         }
         if (hasAnyKey(prevHistories)) {
           for (const idStr in prevHistories) {
             const id = Number(idStr)
-            if (nextConfig.cache_item_price_histories[id] === undefined) {
-              nextConfig.cache_item_price_histories[id] = prevHistories[id]
+            const prevEntry = prevHistories[id]
+            const nextEntry = nextConfig.cache_item_price_histories[id]
+            if (nextEntry === undefined || (prevEntry?.lastUploadTime ?? 0) > (nextEntry?.lastUploadTime ?? 0)) {
+              nextConfig.cache_item_price_histories[id] = prevEntry
             }
           }
         }
       }
       this.funcConfig = nextConfig
-      setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
+      setItem(StorageKeys.FuncConfig, serializeFuncConfigForStorage(this.funcConfig))
       if (priceCacheReady) {
         void writePriceCacheToIdb(
           this.funcConfig.cache_item_prices,
@@ -182,7 +191,7 @@ export const useStore = defineStore('main', {
     updateFuncConfig() {
       // 原地修改后防抖落盘；价格缓存异步写入 IndexedDB，不再替换根引用触发全应用雪崩重算
       scheduleDebouncedPersist('func', () => {
-        setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
+        setItem(StorageKeys.FuncConfig, serializeFuncConfigForStorage(this.funcConfig))
         if (priceCacheReady) {
           void writePriceCacheToIdb(
             this.funcConfig.cache_item_prices,
@@ -204,12 +213,15 @@ export const useStore = defineStore('main', {
         const startEpoch = priceCacheEpoch
         if (hasLegacyLocalStoragePriceCache) {
           // 仅在启动初始读取时 localStorage 确实存在旧版价格缓存才执行迁移，避免误将水合前新查价当成全量旧缓存
+          const hadPendingBefore = pendingPriceCacheWrite
+          pendingPriceCacheWrite = false
           const written = await writePriceCacheToIdb(
             this.funcConfig.cache_item_prices,
             this.funcConfig.cache_item_price_histories,
           )
           if (startEpoch !== priceCacheEpoch) return
           if (!written) {
+            if (hadPendingBefore) pendingPriceCacheWrite = true
             // 迁移写入失败或环境不支持 IDB 时保留 localStorage 旧缓存，避免丢失数据；IDB 可用时允许后续重试
             if (typeof window !== 'undefined' && 'indexedDB' in window) {
               priceCacheHydratePromise = null
@@ -219,7 +231,14 @@ export const useStore = defineStore('main', {
           hasLegacyLocalStoragePriceCache = false
           setItem(StorageKeys.FuncConfig, packFuncConfigForStorage(this.funcConfig))
           priceCacheReady = true
-          pendingPriceCacheWrite = false
+          // 迁移在途期间若有新查价或配置写入，补刷一次最新内存缓存至 IDB
+          if (pendingPriceCacheWrite) {
+            pendingPriceCacheWrite = false
+            void writePriceCacheToIdb(
+              this.funcConfig.cache_item_prices,
+              this.funcConfig.cache_item_price_histories,
+            )
+          }
           return
         }
 

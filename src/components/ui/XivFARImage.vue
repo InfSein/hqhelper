@@ -93,12 +93,16 @@ onMounted(() => {
   }
 })
 
-onUnmounted(() => {
+const clearObserver = () => {
   if (observedEl) {
     observerCallbacks.delete(observedEl)
     sharedObserver?.unobserve(observedEl)
     observedEl = null
   }
+}
+
+onUnmounted(() => {
+  clearObserver()
 })
 
 const fallbackAlt = computed(() => {
@@ -115,6 +119,7 @@ watch(
       isLoaded.value = cached
       loadFailed.value = false
       if (cached) {
+        clearObserver()
         isIntersected.value = true
       }
       nextTick(checkImgComplete)
@@ -130,6 +135,9 @@ const onImageLoad = () => {
 }
 
 const onImageLoadError = () => {
+  if (imgSrc.value) {
+    loadedImageUrls.delete(imgSrc.value)
+  }
   loadFailed.value = true
 }
 </script>

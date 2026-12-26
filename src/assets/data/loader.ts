@@ -185,9 +185,20 @@ export const initGameData = (
     const cached = await readCachedCoreData(coreHash)
     if (cached) {
       try {
-        hydrateCompactItems(JSON.parse(cached.itemsJson) as any[][])
-        hydrateCompactRecipes(JSON.parse(cached.recipesJson) as any[][])
-        hydrateAuxData(JSON.parse(cached.auxJson) as AuxShardPayload)
+        // 先全部解析并校验基础结构，全部通过后再原地水合全局表，避免半水合或空表污染
+        const parsedItems = JSON.parse(cached.itemsJson)
+        const parsedRecipes = JSON.parse(cached.recipesJson)
+        const parsedAux = JSON.parse(cached.auxJson)
+        if (
+          !Array.isArray(parsedItems) || parsedItems.length === 0
+          || !Array.isArray(parsedRecipes) || parsedRecipes.length === 0
+          || !parsedAux || typeof parsedAux !== 'object' || Array.isArray(parsedAux)
+        ) {
+          throw new Error('Cached core data structure is invalid')
+        }
+        hydrateCompactItems(parsedItems as any[][])
+        hydrateCompactRecipes(parsedRecipes as any[][])
+        hydrateAuxData(parsedAux as AuxShardPayload)
         coreDataLoaded = true
         onProgress?.(total, total)
         return

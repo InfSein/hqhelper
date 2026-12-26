@@ -51,6 +51,7 @@ const onLoad = async () => {
   if (pendingInventorySync) {
     pendingInventorySync = false
     await nextTick()
+    if (!showModal.value) return
     syncInventoryIfEnabled()
   }
 }
