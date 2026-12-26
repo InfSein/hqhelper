@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { 
-  TableViewOutlined
+import {
+  TableViewOutlined,
 } from '@vicons/material'
-import CraftStatements from '../custom/general/CraftStatements.vue'
-import ModalPreferences from './ModalPreferences.vue'
-import type { ItemInfo } from '@/tools/item'
+import CraftStatements from '@/components/craft/CraftStatements.vue'
+import { useLocale } from '@/composables/useLocale'
+import { useResponsive } from '@/composables/useResponsive'
+import { useAppModals } from '@/composables/useAppModals'
+import type { ItemInfo } from '@/types/item'
 
-const t = inject<(message: string, args?: any) => string>('t')!
-const isMobile = inject<Ref<boolean>>('isMobile') ?? ref(false)
-// const userConfig = inject<Ref<UserConfigModel>>('userConfig')!
-// const appForceUpdate = inject<() => {}>('appForceUpdate') ?? (() => {})
+const { t } = useLocale()
+const { isMobile } = useResponsive()
+const { displayPreferencesModal } = useAppModals()
 
 const showModal = defineModel<boolean>('show', { required: true })
 
@@ -44,9 +45,8 @@ const props = defineProps({
   }
 })
 
-const showPreferencesModal = ref(false)
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'craft_statement', appShowFp: true })
 }
 </script>
 
@@ -71,12 +71,6 @@ const handleSettingButtonClick = () => {
       :materials-lv4="props.materialsLv4"
       :materials-lv5="props.materialsLv5"
       :materials-lv-base="props.materialsLvBase"
-    />
-    
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="craft_statement"
-      app-show-fp
     />
   </MyModal>
 </template>

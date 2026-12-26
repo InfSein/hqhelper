@@ -1,26 +1,35 @@
 <script setup lang="ts">
 import {
-  darkTheme, lightTheme, useOsTheme,
-  zhCN, enUS, jaJP, dateZhCN, dateEnUS, dateJaJP,
-  NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider,
-  NLayout, NLayoutHeader,
-  type GlobalThemeOverrides
+  type GlobalThemeOverrides,
+  darkTheme, dateEnUS, dateJaJP, dateZhCN, enUS, jaJP, lightTheme, zhCN,
 } from 'naive-ui'
-import AppHeader from './components/custom/general/AppHeader.vue'
-import AccountView from './components/custom/general/AccountView.vue'
-import Dialog from "@/components/custom/general/Dialog.vue"
+import Dialog from "@/components/app/Dialog.vue"
+import AppHeader from './components/app/AppHeader.vue'
+import AppTopActions from './components/app/AppTopActions.vue'
+import AutoUpdateNotifier from './components/app/AutoUpdateNotifier.vue'
+import AppLoadingBridge from './components/app/AppLoadingBridge.vue'
+import RouteLoadingView from './components/app/RouteLoadingView.vue'
+import GlobalItemContextMenu from './components/item/GlobalItemContextMenu.vue'
 import { useStore } from '@/store/index'
-import { useElectronSync } from '@/composables/electron-sync'
 import { useLocale } from './locales'
-import { checkAppUpdates, checkElectronUpdates, CopyToClipboard, deepCopy, getAppBackground, sleep } from './tools'
-import EorzeaTime from './tools/eorzea-time'
-import { type ItemInfo } from './tools/item'
-import { fixUserConfig , type UserConfigModel } from '@/models/config-user'
-import { fixFuncConfig, type FuncConfigModel, type MacroGenerateMode } from './models/config-func'
-import { fixCloudConfig, type CloudConfigModel } from '@/models/config-cloud'
-import { fixMainCache, type MainCacheModel } from '@/models/cache-main'
-import AppStatus from './variables/app-status'
-import { registerDialogProvider, useDialog } from './tools/dialog'
+import { ensureItemDescLoaded } from '@/assets/data/loader'
+import { useAppMode } from '@/composables/useAppMode'
+import useConfig from '@/composables/useConfig'
+import { useAppModals } from '@/composables/useAppModals'
+import { useLazyMount } from '@/composables/useLazyMount'
+import { useRouteLoading } from '@/composables/useRouteLoading'
+import { registerDialogProvider } from '@/composables/useDialog'
+import { useResponsive } from '@/composables/useResponsive'
+import { useElectronSync } from '@/composables/electron-sync'
+import AppStatus from './constants/app'
+import { deepCopy, getAppBackground, sleep } from './tools'
+import { buildAppFontFamily } from './tools/preferences'
+import type { FuncConfigModel } from './types/config/func'
+import { fixUserConfig, type UserConfigModel } from './types/config/user'
+import { fixCloudConfig, type CloudConfigModel } from './types/config/cloud'
+import { fixMainCache, type MainCacheModel } from './types/config/cache-main'
+import { useInventoryPluginAutoConnect } from '@/composables/useInventoryPlugin.ts'
+import { useNbbCloud } from '@/composables/useNbbCloud'
 
 const ModalCopyAsMacro = defineAsyncComponent(() => import('@/components/modals/ModalCopyAsMacro.vue'))
 const ModalJoinInWorkflow = defineAsyncComponent(() => import('@/components/modals/ModalJoinInWorkflow.vue'))
@@ -29,42 +38,67 @@ const ModalLogin = defineAsyncComponent(() => import('@/components/modals/ModalL
 const ModalCloudSync = defineAsyncComponent(() => import('@/components/modals/ModalCloudSync.vue'))
 const ModalFestivalEgg = defineAsyncComponent(() => import('@/components/modals/ModalFestivalEgg.vue'))
 const ModalItemPriceDetail = defineAsyncComponent(() => import('@/components/modals/ModalItemPriceDetail.vue'))
+const ModalGearOverview = defineAsyncComponent(() => import('@/components/modals/ModalGearOverview.vue'))
+const ModalMatchedMacros = defineAsyncComponent(() => import('@/components/modals/ModalMatchedMacros.vue'))
+const ModalFeedback = defineAsyncComponent(() => import('@/components/modals/ModalFeedback.vue'))
+const ModalFeedbackHistory = defineAsyncComponent(() => import('@/components/modals/ModalFeedbackHistory.vue'))
+const ModalPreferences = defineAsyncComponent(() => import('@/components/modals/ModalPreferences.vue'))
 
-const route = useRoute()
 const store = useStore()
-const { t: rawT, setLocale } = useLocale()
+const { t, setLocale } = useLocale()
+const { theme, itemLanguage } = useConfig()
+const { isMobile } = useResponsive()
+const { appMode } = useAppMode()
+const { isRouteLoading } = useRouteLoading()
 const { emitSync, onSync } = useElectronSync()
+const { updateUserInfoExt } = useNbbCloud()
+useInventoryPluginAutoConnect()
+const {
+  showCopyMacroModal, macroMapValue,
+  showModalJoinInWorkflow, itemsToJoinInWorkflow,
+  showCheckUpdatesModal,
+  showModalLogin, loginAction,
+  showModalCloudSync,
+  showModalItemPriceDetail, modalItemPriceDetailItems,
+  showModalGearOverview, modalGearOverviewData,
+  showModalMatchedMacros, modalMatchedMacrosData,
+  showModalFeedback,
+  showModalFeedbackHistory,
+  showModalPreferences, modalPreferencesOptions,
+} = useAppModals()
 
-const userConfig = ref<UserConfigModel>(fixUserConfig(store.userConfig))
-const funcConfig = ref<FuncConfigModel>(fixFuncConfig(store.funcConfig, store.userConfig))
-const cloudConfig = ref<CloudConfigModel>(fixCloudConfig(store.cloudConfig))
-const mainCache = ref<MainCacheModel>(fixMainCache(store.mainCache))
+// 所有全局异步弹窗在首次打开前均不挂载，避免首屏提前下载图表/表单等大体积 chunk
+const mountedCopyMacroModal = useLazyMount(showCopyMacroModal)
+const mountedJoinInWorkflowModal = useLazyMount(showModalJoinInWorkflow)
+const mountedCheckUpdatesModal = useLazyMount(showCheckUpdatesModal)
+const mountedLoginModal = useLazyMount(showModalLogin)
+const mountedCloudSyncModal = useLazyMount(showModalCloudSync)
+const mountedItemPriceDetailModal = useLazyMount(showModalItemPriceDetail)
+const mountedGearOverviewModal = useLazyMount(showModalGearOverview)
+const mountedMatchedMacrosModal = useLazyMount(showModalMatchedMacros)
+const mountedFeedbackModal = useLazyMount(showModalFeedback)
+const mountedFeedbackHistoryModal = useLazyMount(showModalFeedbackHistory)
+const mountedPreferencesModal = useLazyMount(showModalPreferences)
+
 const locale = computed(() => {
-  return userConfig.value?.language_ui ?? 'zh'
+  return store.userConfig?.language_ui ?? 'zh'
 })
 setLocale(locale.value)
-
-const appMode = ref<"overlay" | "" | undefined>('')
-provide('appMode', appMode)
-
-const isMobile = ref(false)
-const updateIsMobile = () => {
-  isMobile.value = window.innerWidth < window.innerHeight
-}
-
-const osTheme = useOsTheme()
-const theme = computed(() => {
-  const _theme = userConfig.value.theme
-  if (_theme === 'system') {
-    return osTheme.value === 'dark' ? 'dark' : 'light'
+watch(locale, (newVal) => {
+  setLocale(newVal)
+  if (store.cloudConfig.nbb_account_token) {
+    updateUserInfoExt()
   }
-  return _theme
 })
-const naiveUiTheme = computed(() => {
+
+watch(theme, () => {
+  console.log('theme changed:', theme.value)
   const isDarkMode = theme.value !== 'light'
   if (window.electronAPI?.updateTitleBarTheme) {
     window.electronAPI.updateTitleBarTheme(isDarkMode)
   }
+}, { immediate: true })
+const naiveUiTheme = computed(() => {
   return theme.value === 'light' ? lightTheme : darkTheme
 })
 const naiveUiLocale = computed(() => {
@@ -85,168 +119,53 @@ const naiveUiMessagePlacement = computed(() => {
   return isMobile.value ? 'bottom' : 'top'
 })
 
-const appForceUpdate = () => {
-  // update app
-  handleAppUpdate(
-    store.userConfig,
-    store.funcConfig,
-    store.cloudConfig,
-    store.mainCache
-  )
-  // Update electron settings
-  emitSync('update-setting', deepCopy({
-    userConfig: userConfig.value,
-    funcConfig: funcConfig.value,
-    cloudConfig: cloudConfig.value,
-    mainCache: mainCache.value,
-  }))
+const refreshAppRuntime = () => {
+  // Update i18n
+  setLocale(locale.value)
+  // Update vue
+  const instance = getCurrentInstance()
+  instance?.proxy?.$forceUpdate()
+  // Load app background
+  getAppBackground(store.userConfig.custom_background).then(val => appBg.value = val)
 }
-onSync('update-setting', (value) => {
-  console.log('on-sync was called', value)
-  const {
-    userConfig: _userConfig, funcConfig: _funcConfig, cloudConfig: _cloudConfig, mainCache: _mainCache
-  } = value
-  handleAppUpdate(_userConfig, _funcConfig, _cloudConfig, _mainCache)
-  store.setUserConfig(userConfig.value)
-  store.setFuncConfig(funcConfig.value)
-  store.setCloudConfig(cloudConfig.value)
-  store.setMainCache(mainCache.value)
-})
 const handleAppUpdate = (
   _userConfig: UserConfigModel | undefined,
   _funcConfig: FuncConfigModel | undefined,
   _cloudConfig: CloudConfigModel | undefined,
   _mainCache: MainCacheModel | undefined
 ) => {
-  userConfig.value = fixUserConfig(_userConfig)
-  funcConfig.value = fixFuncConfig(_funcConfig, _userConfig)
-  cloudConfig.value = fixCloudConfig(_cloudConfig)
-  mainCache.value = fixMainCache(_mainCache)
-  // Update i18n
-  setLocale(locale.value)
-  // Update vue
-  const instance = getCurrentInstance()
-  instance?.proxy?.$forceUpdate()
-  // 加载背景
-  getAppBackground(userConfig.value.custom_background).then(val => appBg.value = val)
-}
-const switchTheme = () => {
-  userConfig.value.theme = theme.value === 'light' ? 'dark' : 'light'
-  store.setUserConfig(userConfig.value)
-}
-
-const t = (message: string, args?: any) => {
-  const rawTranslate = rawT(message)
-
-  if (typeof rawTranslate !== 'string') {
-    console.warn(`[i18n] '${message}' resolved to a non-string`)
-    return message
+  // Update store（跨窗口同步时功能配置统一走 setFuncConfig，确保未切服时保留内存中已有物价缓存）
+  store.userConfig = fixUserConfig(_userConfig)
+  store.updateUserConfig()
+  if (_funcConfig) {
+    store.setFuncConfig(_funcConfig)
   }
-
-  let result = ''
-
-  if (typeof args === 'object') {
-    result = rawT(message, args)
-  } else if (args !== undefined) {
-    const keys = [
-      // 为了兼容旧数据默认插值
-      'content', 'contents', 'control_val', 'count', 'craftsmanship_val',
-      'dataname', 'date', 'days', 'err', 'errmsg', 'error', 'f', 'gen',
-      'hours', 'id', 'il', 'ilv', 'index', 'job', 'key', 'lang', 'limit',
-      'maxlen', 'minute', 'minutes', 'name', 'num', 'option', 'patch', 'platform', 'pos',
-      'second', 'setting', 'stage', 'tool', 'v', 'val', 'ver',
-    ]
-    result = rawT(message, Object.fromEntries(keys.map(k => [k, args])))
-  } else {
-    result = rawT(message)
-  }
-
-  if (result === 'DONT_SHOW') result = ''
-
-  return result
+  store.cloudConfig = fixCloudConfig(_cloudConfig)
+  store.updateCloudConfig()
+  store.mainCache = fixMainCache(_mainCache)
+  store.updateMainCache()
+  refreshAppRuntime()
 }
-
-provide('userConfig', userConfig)
-provide('funcConfig', funcConfig)
-provide('cloudConfig', cloudConfig)
-provide('mainCache', mainCache)
-provide('t', t)
-provide('theme', theme)
-provide('locale', locale)
-provide('isMobile', isMobile)
+const appForceUpdate = () => {
+  // 本窗口调用方在触发 appForceUpdate 前已完成 store 落盘，此处仅刷新运行时视图与跨窗口同步，避免重复写库
+  refreshAppRuntime()
+  // 仅在 Electron 多窗口环境下同步完整配置，避免 Web 端白白深拷贝 4 个 Store
+  if (window.electronAPI) {
+    emitSync('update-setting', deepCopy({
+      userConfig: store.userConfig,
+      funcConfig: store.funcConfig,
+      cloudConfig: store.cloudConfig,
+      mainCache: store.mainCache,
+    }))
+  }
+}
 provide('appForceUpdate', appForceUpdate)
-provide('switchTheme', switchTheme)
-
-const currentET = ref<EorzeaTime>(new EorzeaTime())
-setInterval(() => {
-  currentET.value = new EorzeaTime()
-}, 200)
-provide('currentET', currentET)
-
-const showCopyMacroModal = ref(false)
-const macroMapValue = ref<Record<MacroGenerateMode, string>>({
-  singleLine: '', multiLine: ''
+onSync('update-setting', (value) => {
+  const {
+    userConfig: _userConfig, funcConfig: _funcConfig, cloudConfig: _cloudConfig, mainCache: _mainCache
+  } = value
+  handleAppUpdate(_userConfig, _funcConfig, _cloudConfig, _mainCache)
 })
-const copyAsMacro = async (macroMap: Record<MacroGenerateMode, string>, container?: HTMLElement | undefined) : Promise<{
-  result: "success" | "info" | "error"
-  msg: string
-} | undefined> => {
-  let macroContent = macroMap[funcConfig.value.macro_generate_mode]
-  if (!macroContent) {
-    return { result: 'info', msg: t('common.message.nothing_to_copy') }
-  }
-  macroContent = macroContent.split('\r\n').map(line => `${funcConfig.value.macro_copy_prefix}${line}`).join('\r\n')
-  if (funcConfig.value.macro_direct_copy) {
-    const errored = await CopyToClipboard(macroContent, container)
-    if (errored) {
-      return { result: 'error', msg: t('common.message.copy_failed') }
-    }
-    return { result: 'success', msg: t('common.message.copy_succeed') }
-  } else {
-    macroMapValue.value = macroMap
-    showCopyMacroModal.value = true
-  }
-}
-provide('copyAsMacro', copyAsMacro)
-
-const showModalJoinInWorkflow = ref(false)
-const itemsToJoinInWorkflow = ref<Record<number, number>>({})
-const joinItemsToWorkflow = (items: Record<number, number>) => {
-  itemsToJoinInWorkflow.value = items
-  showModalJoinInWorkflow.value = true
-}
-provide('joinItemsToWorkflow', joinItemsToWorkflow)
-
-const showCheckUpdatesModal = ref(false)
-const displayCheckUpdatesModal = () => {
-  showCheckUpdatesModal.value = true
-}
-provide('displayCheckUpdatesModal', displayCheckUpdatesModal)
-
-const loginAction = ref<"login" | "register" | "edituser">('login')
-const showModalLogin = ref(false)
-const displayLoginModal = (action: "login" | "register" | "edituser") => {
-  loginAction.value = action
-  showModalLogin.value = true
-}
-provide('displayLoginModal', displayLoginModal)
-
-const showModalCloudSync = ref(false)
-const displayCloudSyncModal = () => {
-  showModalCloudSync.value = true
-}
-provide('displayCloudSyncModal', displayCloudSyncModal)
-
-const showModalItemPriceDetail = ref(false)
-const modalItemPriceDetailItems = ref<ItemInfo[]>([])
-const showItemPriceDetail = (items: ItemInfo[]) => {
-  if (showModalItemPriceDetail.value) {
-    alertError(t('common.message.cannot_open_same_modal')); return
-  }
-  modalItemPriceDetailItems.value = items
-  showModalItemPriceDetail.value = true
-}
-provide('showItemPriceDetail', showItemPriceDetail)
 
 const appClass = computed(() => {
   const classes = [
@@ -259,22 +178,23 @@ const appClass = computed(() => {
   return classes.join(' ')
 })
 const appStyle = computed(() => {
+  const fontSize = store.userConfig.custom_font_size || '14px'
   const styles = [
-    appMode.value === 'overlay' ? '' : '--app-bg: ' + appBg.value
+    appMode.value === 'overlay' ? '' : '--app-bg: ' + appBg.value,
+    `--app-font-size: ${fontSize}`,
   ]
-  return styles.join(';')
+  return styles.filter(Boolean).join(';')
 })
 
 const showFestivalEgg = ref(false)
-provide('displayFestivalEggModal', () => {
-  showFestivalEgg.value = true
-})
+const mountedFestivalEggModal = useLazyMount(showFestivalEgg)
 const dialogRef = ref<InstanceType<typeof Dialog> | null>(null)
-const { alertError, confirm } = useDialog(t)
 
 const appBg = ref('')
 
 onMounted(async () => {
+  // 尽早异步水合 IndexedDB 物品价格缓存（不阻塞首屏，避免等待 500ms 产生写入竞态）
+  void store.hydratePriceCache()
   // 注册对话框
   if (dialogRef.value) {
     registerDialogProvider(dialogRef.value)
@@ -282,16 +202,12 @@ onMounted(async () => {
     console.warn('dialogRef is not set, dialog provider will not be registered.')
   }
   await sleep(500)
-  // 处理全局页面参数
-  appMode.value = route.query.mode as typeof appMode.value
-  // 处理自动更新
-  await handleAutoUpdate()
   // 处理彩蛋
   const now = new Date()
   const date = now.getDate()
   const eggId = 20241225
   if (
-    userConfig.value.last_triggered_egg !== eggId &&
+    store.userConfig.last_triggered_egg !== eggId &&
     (now.getMonth() === 11) && ((date === 24 && now.getHours() >= 18) || date === 25)
   ) {
     showFestivalEgg.value = true
@@ -300,72 +216,25 @@ onMounted(async () => {
     store.setUserConfig(newConfig)
   }
   // 处理 UI
-  updateIsMobile()
-  window.addEventListener('resize', updateIsMobile)
   updateDraggableArea()
   window.addEventListener('resize', updateDraggableArea)
   // 加载背景
-  appBg.value = await getAppBackground(userConfig.value.custom_background)
+  appBg.value = await getAppBackground(store.userConfig.custom_background)
+  // 后台静默预载当前物品描述
+  setTimeout(() => {
+    ensureItemDescLoaded(itemLanguage.value).catch(err => {
+      console.warn('[App] 后台预载物品描述失败:', err)
+    })
+  }, 1000)
+})
+watch(itemLanguage, (newLang) => {
+  ensureItemDescLoaded(newLang).catch(err => {
+    console.warn('[App] 切换物品语言后预载物品描述失败:', err)
+  })
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateIsMobile)
   window.removeEventListener('resize', updateDraggableArea)
 })
-watch(
-  () => route.query.mode,
-  (newMode) => {
-    appMode.value = newMode as typeof appMode.value
-    updateIsMobile()
-  }
-)
-const handleAutoUpdate = async () => {
-  if (!userConfig.value.disable_auto_update && appMode.value !== 'overlay' && !window.androidAPI?.checkUpdate) {
-    try {
-      if (window.electronAPI) {
-        const checkElectronUpdateResponse = await checkElectronUpdates()
-        if (checkElectronUpdateResponse.success) {
-          const latest = checkElectronUpdateResponse.data!.electron
-          const currentElectronVersion = await window.electronAPI.clientVersion
-          if (currentElectronVersion !== latest) {
-            if (await confirm(
-              t('update.message.checked_new_client', latest)
-              + '\n' + t('update.message.ask_update_now')
-            )) {
-              displayCheckUpdatesModal()
-            }
-            return
-          }
-        } else {
-          console.error('检查客户端更新失败:', checkElectronUpdateResponse.message, '\n', checkElectronUpdateResponse)
-        }
-      }
-      const checkAppUpdateResponse = await checkAppUpdates()
-      if (checkAppUpdateResponse.success) {
-        const versionContent = checkAppUpdateResponse.data!
-        if (AppStatus.Version !== versionContent.hqhelper) {
-          if (await confirm(
-            t('update.message.checked_new_hqhelper', versionContent.hqhelper)
-            + '\n' + t('update.message.ask_update_now')
-          )) {
-            if (window.electronAPI) {
-              displayCheckUpdatesModal()
-            } else {
-              const cacheKeys = await caches.keys()
-              for (const name of cacheKeys) {
-                await caches.delete(name)
-              }
-              location.reload()    
-            }
-          }
-        }
-      } else {
-        console.error('检查HqHelper更新失败:', checkAppUpdateResponse.message, '\n', checkAppUpdateResponse)
-      }
-    } catch (err) {
-      console.error('自动更新发生错误', err)
-    }
-  }
-}
 const updateDraggableArea = () => {
   const dragArea = document.getElementById('drag-area')
   const appLayoutHeader = document.getElementById('app-layout-header')
@@ -393,19 +262,8 @@ const updateDraggableArea = () => {
 }
 
 const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
-  let fontFamily = 'Lato, -apple-system, Helvetica Neue, Segoe UI, Microsoft Yahei, 微软雅黑, Arial, Helvetica, sans-serif'
-  if (userConfig.value.custom_font) {
-    fontFamily = userConfig.value.custom_font + ', ' + fontFamily
-  }
-  fontFamily = 'FFXIV, ' + fontFamily
-  const fontSize = userConfig.value.custom_font_size || '14px'
-
-  /*
-  let buttonBorder : string | undefined = undefined
-  if (userConfig.value.custom_background) {
-    buttonBorder = theme.value === 'dark' ? undefined : '1px solid #b9b9ba'
-  }
-  */
+  const fontFamily = buildAppFontFamily(store.userConfig.custom_en_font, store.userConfig.custom_font)
+  const fontSize = store.userConfig.custom_font_size || '14px'
 
   return {
     common: {
@@ -431,6 +289,8 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
     :theme-overrides="naiveUIThemeOverrides"
   >
     <n-global-style />
+    <n-loading-bar-provider>
+    <AppLoadingBridge />
     <n-dialog-provider>
     <n-message-provider :placement="naiveUiMessagePlacement">
       <div :class="appClass" :style="appStyle" :data-theme="theme">
@@ -441,36 +301,99 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
 
           <n-layout id="main-content" position="absolute" :native-scrollbar="false">
             <router-view />
+            <Transition name="route-loading-fade">
+              <div
+                v-if="isRouteLoading"
+                class="route-loading-overlay"
+                role="status"
+                aria-live="polite"
+              >
+                <RouteLoadingView />
+              </div>
+            </Transition>
           </n-layout>
 
-          <AccountView v-if="!isMobile && appMode !== 'overlay'" trigger-class="account-view" />
+          <div v-if="!isMobile && appMode !== 'overlay'" class="top-actions-wrapper">
+            <AppTopActions />
+          </div>
+
+          <AutoUpdateNotifier />
+
+          <div
+            v-if="AppStatus.IsDevOrBeta && !isMobile"
+            class="absolute bottom-1 left-2 text-app-xs text-sub select-none"
+          >
+            ◈ {{ t('common.message.app_beta_tooltip') }}
+          </div>
         </n-layout>
 
         <Dialog ref="dialogRef" />
+        <GlobalItemContextMenu />
         <ModalCopyAsMacro
+          v-if="mountedCopyMacroModal"
           v-model:show="showCopyMacroModal"
           :macro-map="macroMapValue"
         />
         <ModalJoinInWorkflow
+          v-if="mountedJoinInWorkflowModal"
           v-model:show="showModalJoinInWorkflow"
           :items="itemsToJoinInWorkflow"
         />
-        <ModalCheckUpdates v-model:show="showCheckUpdatesModal" />
+        <ModalCheckUpdates
+          v-if="mountedCheckUpdatesModal"
+          v-model:show="showCheckUpdatesModal"
+        />
         <ModalLogin
+          v-if="mountedLoginModal"
           v-model:show="showModalLogin"
           :default-tab="loginAction"
         />
         <ModalCloudSync
+          v-if="mountedCloudSyncModal"
           v-model:show="showModalCloudSync"
         />
-        <ModalFestivalEgg v-model:show="showFestivalEgg" />
+        <ModalFestivalEgg
+          v-if="mountedFestivalEggModal"
+          v-model:show="showFestivalEgg"
+        />
         <ModalItemPriceDetail
+          v-if="mountedItemPriceDetailModal"
           v-model:show="showModalItemPriceDetail"
           :items="modalItemPriceDetailItems"
+        />
+        <ModalGearOverview
+          v-if="mountedGearOverviewModal"
+          v-model:show="showModalGearOverview"
+          :patch-data="modalGearOverviewData.patchData"
+          :patch-ver="modalGearOverviewData.patchVer"
+          :job-id="modalGearOverviewData.jobId"
+          :attire-affix="modalGearOverviewData.attireAffix"
+          :accessory-affix="modalGearOverviewData.accessoryAffix"
+        />
+        <ModalMatchedMacros
+          v-if="mountedMatchedMacrosModal"
+          v-model:show="showModalMatchedMacros"
+          :data="modalMatchedMacrosData"
+        />
+        <ModalFeedback
+          v-if="mountedFeedbackModal"
+          v-model:show="showModalFeedback"
+        />
+        <ModalFeedbackHistory
+          v-if="mountedFeedbackHistoryModal"
+          v-model:show="showModalFeedbackHistory"
+        />
+        <ModalPreferences
+          v-if="mountedPreferencesModal"
+          v-model:show="showModalPreferences"
+          :setting-group="modalPreferencesOptions.settingGroup"
+          :app-show-up="modalPreferencesOptions.appShowUp"
+          :app-show-fp="modalPreferencesOptions.appShowFp"
         />
       </div>
     </n-message-provider>
     </n-dialog-provider>
+    </n-loading-bar-provider>
   </n-config-provider>
 </template>
 
@@ -494,5 +417,39 @@ const naiveUIThemeOverrides = computed(() : GlobalThemeOverrides => {
 }
 .env-overlay #main-content {
   top: 0;
+}
+.top-actions-wrapper {
+  position: absolute;
+  top: 36px;
+  right: 20px;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+.route-loading-overlay {
+  position: fixed;
+  top: 70px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: color-mix(in srgb, var(--app-color-background) 72%, transparent);
+  backdrop-filter: blur(2px);
+}
+.env-overlay .route-loading-overlay {
+  top: 0;
+}
+.route-loading-fade-enter-active,
+.route-loading-fade-leave-active {
+  transition: opacity 0.15s ease;
+}
+.route-loading-fade-enter-from,
+.route-loading-fade-leave-to {
+  opacity: 0;
 }
 </style>
