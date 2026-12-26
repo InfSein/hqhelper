@@ -6,7 +6,11 @@ import { useLocale } from '@/composables/useLocale'
 import { usePersistentWorkState } from '@/composables/usePersistentWorkState'
 import type { ItemInfo } from '@/types/item'
 import { getPatchLegendaryGatherings } from '../composables/usePatchGuide'
-import { fixWorkState } from '@/types/workstate/gatherclock'
+import {
+  fixWorkState,
+  _VAR_GATHERCLOCK_MAX_STARRED,
+  _VAR_GATHERCLOCK_MAX_SUBSCRIBED,
+} from '@/types/workstate/gatherclock'
 
 interface LegendaryGatheringSectionProps {
   patchVer: string
@@ -14,6 +18,7 @@ interface LegendaryGatheringSectionProps {
 const props = defineProps<LegendaryGatheringSectionProps>()
 
 const { t } = useLocale()
+const NAIVE_UI_MESSAGE = useMessage()
 
 const gatherings = computed(() => {
   return getPatchLegendaryGatherings(props.patchVer)
@@ -25,6 +30,10 @@ const handleSubscribeButtonClick = (itemInfo: ItemInfo) => {
   if (workState.value.subscribedItems.includes(itemInfo.id)) {
     workState.value.subscribedItems = workState.value.subscribedItems.filter(id => id !== itemInfo.id)
   } else {
+    if (workState.value.subscribedItems.length >= _VAR_GATHERCLOCK_MAX_SUBSCRIBED) {
+      NAIVE_UI_MESSAGE.warning(t('gather_clock.message.subscribe_limit_reached', { max: _VAR_GATHERCLOCK_MAX_SUBSCRIBED }))
+      return
+    }
     workState.value.subscribedItems.push(itemInfo.id)
   }
 }
@@ -33,6 +42,10 @@ const handleStarButtonClick = (itemInfo: ItemInfo) => {
   if (workState.value.starItems.includes(itemInfo.id)) {
     workState.value.starItems = workState.value.starItems.filter(id => id !== itemInfo.id)
   } else {
+    if (workState.value.starItems.length >= _VAR_GATHERCLOCK_MAX_STARRED) {
+      NAIVE_UI_MESSAGE.warning(t('gather_clock.message.star_limit_reached', { max: _VAR_GATHERCLOCK_MAX_STARRED }))
+      return
+    }
     workState.value.starItems.push(itemInfo.id)
   }
 }

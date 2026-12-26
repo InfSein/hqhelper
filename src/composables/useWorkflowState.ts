@@ -35,7 +35,8 @@ export function useWorkflowState() {
     hasPendingPersist = false
     try {
       store.userConfig.workflow_cache_work_state = workState.value
-      store.updateUserConfig()
+      // 工作流内部已完成防抖，落盘时直接同步写入，避免与 Store 二次防抖叠加及卸载时序冲突
+      store.updateUserConfig(true)
       if (isElectron) {
         emitSync('workflowStateChanged', deepCopy(store.userConfig))
       }
@@ -88,11 +89,13 @@ export function useWorkflowState() {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeunload', flushPersist)
+      window.addEventListener('pagehide', flushPersist)
     }
     if (getCurrentInstance()) {
       onBeforeUnmount(() => {
         if (typeof window !== 'undefined') {
           window.removeEventListener('beforeunload', flushPersist)
+          window.removeEventListener('pagehide', flushPersist)
         }
         flushPersist()
       })

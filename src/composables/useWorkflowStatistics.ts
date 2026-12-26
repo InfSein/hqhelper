@@ -57,7 +57,7 @@ export function useWorkflowStatistics(currentWorkflow: ComputedRef<Workflow>) {
   ) => {
     for (const item of items) {
       const val = bucket[item.id]
-      if (val === undefined) {
+      if (val === undefined || val === null || !Number.isFinite(val) || val < 0) {
         bucket[item.id] = 0
       } else if (val > item.amount) {
         bucket[item.id] = item.amount

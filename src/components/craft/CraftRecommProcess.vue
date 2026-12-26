@@ -107,8 +107,8 @@ const tomeScripts = computed(() : ItemInfo[] => {
   const groupIndex = itemGroups.value.indexOf(group)
 
   const tradeMap: Record<number, number> = {}
-    group.items.forEach(item => {
-    if (completedItems.value[groupIndex][item.id]) return
+  group.items.forEach(item => {
+    if (completedItems.value[groupIndex]?.[item.id]) return
     const cost = item.tradeInfo
     if (cost) {
       const tradeprice = cost.costCount * item.amount
@@ -131,7 +131,7 @@ const tomeScripts = computed(() : ItemInfo[] => {
 const getGatheringPathTargets = (group: RecommItemGroup, groupIndex: number) => {
   const targets: ItemInfo[] = []
   group.items.forEach(item => {
-    if (completedItems.value[groupIndex][item.id]) return
+    if (completedItems.value[groupIndex]?.[item.id]) return
     if (item.gatherInfo) {
       targets.push(item)
     }
@@ -330,7 +330,7 @@ const isItemGatherableNow = (item: ItemInfo) => {
               <div class="item-container">
                 <n-checkbox
                   size="small"
-                  v-model:checked="completedItems[groupIndex][item.id]"
+                  :checked="!!completedItems[groupIndex]?.[item.id]"
                   @update:checked="(checked: boolean) => handleItemCompletionChange(groupIndex, item, checked)"
                 />
                 <ItemSpan
@@ -343,7 +343,7 @@ const isItemGatherableNow = (item: ItemInfo) => {
               </div>
               <div
                 class="gather-detail-time"
-                v-if="showItemGatherDetails && item.gatherInfo?.timeLimitDescription && !completedItems[groupIndex][item.id]"
+                v-if="showItemGatherDetails && item.gatherInfo?.timeLimitDescription && !completedItems[groupIndex]?.[item.id]"
               >
                 <span style="margin-right: 1px;">(</span>
                 <span>{{ t('recomm_process.text.time_limit_with_val', item.gatherInfo.timeLimitDescription) }}</span>
@@ -352,7 +352,7 @@ const isItemGatherableNow = (item: ItemInfo) => {
               </div>
               <div
                 class="gather-detail-position"
-                v-if="showItemGatherDetails && item.gatherInfo?.placeID && !completedItems[groupIndex][item.id]"
+                v-if="showItemGatherDetails && item.gatherInfo?.placeID && !completedItems[groupIndex]?.[item.id]"
               >
                 <span style="margin-right: 1px;">(</span>
                 <span v-if="showItemGatherDetails && item.gatherInfo?.placeID">{{ textsGatherAt.p1 }}</span>
@@ -370,7 +370,7 @@ const isItemGatherableNow = (item: ItemInfo) => {
               </div>
               <div
                 class="gather-detail-recomm"
-                v-if="showItemGatherDetails && item.gatherInfo?.placeID && !completedItems[groupIndex][item.id]"
+                v-if="showItemGatherDetails && item.gatherInfo?.placeID && !completedItems[groupIndex]?.[item.id]"
               >
                 <span v-if="store.funcConfig.processes_merge_gatherings" style="margin-right: 1px;">(</span>
                 <span v-if="store.funcConfig.processes_merge_gatherings" class="flex items-center">
@@ -388,7 +388,7 @@ const isItemGatherableNow = (item: ItemInfo) => {
               </div>
               <div
                 class="buy-detail"
-                v-if="showItemBuyDetails && item.gilShopInfo && !completedItems[groupIndex][item.id]"
+                v-if="showItemBuyDetails && item.gilShopInfo && !completedItems[groupIndex]?.[item.id]"
               >
                 <span style="margin-right: 1px;">(</span>
                 <template v-for="(part, partIndex) in getShopDetailParts(item)" :key="partIndex">

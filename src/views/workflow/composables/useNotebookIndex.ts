@@ -368,15 +368,17 @@ const sortMenuRecordItems = (
 
 /**
  * 制作笔记全量分组索引 Composable（模块级缓存，跨路由复用零重建）
+ * 注意：activeLocale 必须传入 vue-i18n 实际已生效的语言（如 useLocale().currentLocale），
+ * 避免热切换语言时语言包尚未异步加载完成就用新语言键缓存旧翻译结果。
  */
 export function useNotebookIndex(
-  uiLanguage: ComputedRef<AvailableLocale>,
+  activeLocale: ComputedRef<AvailableLocale>,
   itemLanguage: ComputedRef<AvailableLocale>,
   sortBy: ComputedRef<NotebookSortBy>,
   t: (key: string, args?: any) => string,
 ) {
   const rawNotebookGroups = computed(() => {
-    const langKey = `${uiLanguage.value}|${itemLanguage.value}`
+    const langKey = `${activeLocale.value}|${itemLanguage.value}`
     const cached = rawNotebookCache.get(langKey)
     if (cached) return cached
 
@@ -388,7 +390,7 @@ export function useNotebookIndex(
   })
 
   const notebookGroups = computed(() => {
-    const cacheKey = `${uiLanguage.value}|${itemLanguage.value}|${sortBy.value}`
+    const cacheKey = `${activeLocale.value}|${itemLanguage.value}|${sortBy.value}`
     const cached = sortedNotebookCache.get(cacheKey)
     if (cached) return cached
 

@@ -65,12 +65,36 @@ const getItemAmount = (amount: number) => {
     : amount
 }
 
+const normalizePreparedValue = (itemId: number) => {
+  const val = itemsPrepared.value[itemId]
+  if (val === null || val === undefined || !Number.isFinite(val) || val < 0) {
+    itemsPrepared.value[itemId] = 0
+  }
+}
+
 const handleNumInputLoop = (row: StatementRow) => {
   const itemId = row.info.id
   if (itemsPrepared.value[itemId] < 0) {
     itemsPrepared.value[itemId] = row.amount.total
   }
 }
+
+const handleNumInputBlur = (row: StatementRow) => {
+  // 仅在失焦时将清空后的空值归零，避免输入过程中抢先改写并同时覆盖工作流与进阶报表弹窗
+  normalizePreparedValue(row.info.id)
+}
+
+const handleCleanedNumInputUpdate = (row: StatementRow) => {
+  // 已准备完毕区域清空后会立即移回未完成区域并卸载原输入框（不触发 blur），需直接归零避免残留 null
+  normalizePreparedValue(row.info.id)
+}
+
+onBeforeUnmount(() => {
+  // 兜底归零清空后未失焦直接关窗/切页残留的非法值
+  for (const idStr in itemsPrepared.value) {
+    normalizePreparedValue(Number(idStr))
+  }
+})
 
 const handleRowClick = (row: StatementRow) => {
   if (selectedItem.value?.id === row.info.id) selectedItem.value = undefined
@@ -138,6 +162,7 @@ const handleRowClick = (row: StatementRow) => {
                   :show-button="!isMobile"
                   placeholder="0"
                   @update:value="handleNumInputLoop(item)"
+                  @blur="handleNumInputBlur(item)"
                   @click.stop @mousedown.stop @focus.stop
                 />
               </td>
@@ -182,6 +207,8 @@ const handleRowClick = (row: StatementRow) => {
                   :precision="0"
                   :size="showItemDetails ? 'small' : 'tiny'"
                   button-placement="both"
+                  @update:value="handleCleanedNumInputUpdate(item)"
+                  @blur="handleNumInputBlur(item)"
                   @click.stop @mousedown.stop @focus.stop
                 />
               </td>

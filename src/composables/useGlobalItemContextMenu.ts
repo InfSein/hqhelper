@@ -37,6 +37,15 @@ export const copyItemContent = async (
   copyNotifier?.(!error, successMessage)
 }
 
+let clearContextTimer: ReturnType<typeof setTimeout> | null = null
+
+const cancelPendingContextClear = () => {
+  if (clearContextTimer !== null) {
+    clearTimeout(clearContextTimer)
+    clearContextTimer = null
+  }
+}
+
 export const openGlobalItemContextMenu = (
   x: number,
   y: number,
@@ -44,6 +53,7 @@ export const openGlobalItemContextMenu = (
   context: GlobalItemContextPayload = {},
 ) => {
   if (!item?.id) return
+  cancelPendingContextClear()
   activeItem.value = item
   activeContext.value = context
   hasOpenedDropdown.value = true
@@ -59,6 +69,19 @@ export const closeGlobalItemContextMenu = () => {
   showDropdown.value = false
 }
 
+/** 路由切换时关闭菜单并在退场动画后再释放上下文，避免淡出期间菜单内容瞬间变空 */
+export const resetGlobalItemContextMenu = () => {
+  showDropdown.value = false
+  cancelPendingContextClear()
+  clearContextTimer = setTimeout(() => {
+    clearContextTimer = null
+    if (!showDropdown.value) {
+      activeItem.value = null
+      activeContext.value = {}
+    }
+  }, 220)
+}
+
 export const useGlobalItemContextMenuState = () => ({
   showDropdown,
   hasOpenedDropdown,
@@ -67,6 +90,7 @@ export const useGlobalItemContextMenuState = () => ({
   activeItem,
   activeContext,
   closeGlobalItemContextMenu,
+  resetGlobalItemContextMenu,
 })
 
 /**

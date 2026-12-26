@@ -50,7 +50,7 @@ const descId = `spotlight-tour-desc-${uid}`
 
 // 特性检测原生 Popover API，支持时提升至 Top Layer 防止被其他浮层遮挡
 const supportsNativePopover = typeof HTMLElement !== 'undefined'
-  && Object.hasOwn(HTMLElement.prototype, 'popover')
+  && 'popover' in HTMLElement.prototype
 
 const popoverRef = ref<HTMLElement | null>(null)
 const primaryBtnRef = ref<{ $el?: HTMLElement } | null>(null)

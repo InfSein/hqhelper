@@ -45,7 +45,10 @@ export function useCostAndBenefit(statementData: ComputedRef<StatementData>) {
         costItems.value.forEach(item => {
           items.push(item.id)
         })
-        const itemPrices = await getItemPriceInfo([...new Set(items)], store.funcConfig.universalis_server)
+        const requestServer = store.funcConfig.universalis_server
+        const itemPrices = await getItemPriceInfo([...new Set(items)], requestServer)
+        // 在途请求返回前若已切换物价服务器，丢弃过期结果避免跨服串价
+        if (store.funcConfig.universalis_server !== requestServer) return
         Object.keys(itemPrices).forEach(id => {
           const itemID = Number(id)
           store.funcConfig.cache_item_prices[itemID] = itemPrices[itemID]
@@ -54,8 +57,9 @@ export function useCostAndBenefit(statementData: ComputedRef<StatementData>) {
       } catch (error: any) {
         const errMsg = handleGetPriceError(error, t)
         await alertError(t('common.message.get_price_failed') + '\n' + errMsg)
+      } finally {
+        updatingPrice.value = false
       }
-      updatingPrice.value = false
     }
   }
 

@@ -24,7 +24,7 @@ import { useElectronSync } from '@/composables/electron-sync'
 import AppStatus from './constants/app'
 import { deepCopy, getAppBackground, sleep } from './tools'
 import { buildAppFontFamily } from './tools/preferences'
-import { fixFuncConfig, type FuncConfigModel } from './types/config/func'
+import type { FuncConfigModel } from './types/config/func'
 import { fixUserConfig, type UserConfigModel } from './types/config/user'
 import { fixCloudConfig, type CloudConfigModel } from './types/config/cloud'
 import { fixMainCache, type MainCacheModel } from './types/config/cache-main'
@@ -119,21 +119,7 @@ const naiveUiMessagePlacement = computed(() => {
   return isMobile.value ? 'bottom' : 'top'
 })
 
-const handleAppUpdate = (
-  _userConfig: UserConfigModel | undefined,
-  _funcConfig: FuncConfigModel | undefined,
-  _cloudConfig: CloudConfigModel | undefined,
-  _mainCache: MainCacheModel | undefined
-) => {
-  // Update store
-  store.userConfig = fixUserConfig(_userConfig)
-  store.updateUserConfig()
-  store.funcConfig = fixFuncConfig(_funcConfig)
-  store.updateFuncConfig()
-  store.cloudConfig = fixCloudConfig(_cloudConfig)
-  store.updateCloudConfig()
-  store.mainCache = fixMainCache(_mainCache)
-  store.updateMainCache()
+const refreshAppRuntime = () => {
   // Update i18n
   setLocale(locale.value)
   // Update vue
@@ -142,14 +128,27 @@ const handleAppUpdate = (
   // Load app background
   getAppBackground(store.userConfig.custom_background).then(val => appBg.value = val)
 }
+const handleAppUpdate = (
+  _userConfig: UserConfigModel | undefined,
+  _funcConfig: FuncConfigModel | undefined,
+  _cloudConfig: CloudConfigModel | undefined,
+  _mainCache: MainCacheModel | undefined
+) => {
+  // Update store（跨窗口同步时功能配置统一走 setFuncConfig，确保未切服时保留内存中已有物价缓存）
+  store.userConfig = fixUserConfig(_userConfig)
+  store.updateUserConfig()
+  if (_funcConfig) {
+    store.setFuncConfig(_funcConfig)
+  }
+  store.cloudConfig = fixCloudConfig(_cloudConfig)
+  store.updateCloudConfig()
+  store.mainCache = fixMainCache(_mainCache)
+  store.updateMainCache()
+  refreshAppRuntime()
+}
 const appForceUpdate = () => {
-  // update app
-  handleAppUpdate(
-    store.userConfig,
-    store.funcConfig,
-    store.cloudConfig,
-    store.mainCache
-  )
+  // 本窗口调用方在触发 appForceUpdate 前已完成 store 落盘，此处仅刷新运行时视图与跨窗口同步，避免重复写库
+  refreshAppRuntime()
   // 仅在 Electron 多窗口环境下同步完整配置，避免 Web 端白白深拷贝 4 个 Store
   if (window.electronAPI) {
     emitSync('update-setting', deepCopy({
@@ -194,6 +193,8 @@ const dialogRef = ref<InstanceType<typeof Dialog> | null>(null)
 const appBg = ref('')
 
 onMounted(async () => {
+  // 尽早异步水合 IndexedDB 物品价格缓存（不阻塞首屏，避免等待 500ms 产生写入竞态）
+  void store.hydratePriceCache()
   // 注册对话框
   if (dialogRef.value) {
     registerDialogProvider(dialogRef.value)
@@ -217,8 +218,6 @@ onMounted(async () => {
   // 处理 UI
   updateDraggableArea()
   window.addEventListener('resize', updateDraggableArea)
-  // 后台水合 IndexedDB 物品价格缓存（不阻塞首屏）
-  void store.hydratePriceCache()
   // 加载背景
   appBg.value = await getAppBackground(store.userConfig.custom_background)
   // 后台静默预载当前物品描述

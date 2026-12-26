@@ -43,18 +43,41 @@ const itemGroups = computed(() => {
   )
 })
 
-watch(showModal, async (newVal, oldVal) => {
-  if (newVal && !oldVal) {
-    expandedBlocks.value = {}; completedItems.value = {}
-    for (let i = 0; i < itemGroups.value.length; i++) {
-      expandedBlocks.value[i] = ['1']
-      completedItems.value[i] = {}
-      itemGroups.value[i].items.forEach(item => {
-        completedItems.value[i][item.id] = false
-      })
+const rebuildGroupMaps = (preserveChecked: boolean) => {
+  const checkedItemIds = new Set<number>()
+  if (preserveChecked) {
+    for (const groupMap of Object.values(completedItems.value)) {
+      if (!groupMap) continue
+      for (const [idStr, checked] of Object.entries(groupMap)) {
+        if (checked) checkedItemIds.add(Number(idStr))
+      }
     }
   }
+  const nextExpanded: Record<number, string[]> = {}
+  const nextCompleted: Record<number, Record<number, boolean>> = {}
+  for (let i = 0; i < itemGroups.value.length; i++) {
+    nextExpanded[i] = ['1']
+    nextCompleted[i] = {}
+    itemGroups.value[i].items.forEach(item => {
+      nextCompleted[i][item.id] = checkedItemIds.has(item.id)
+    })
+  }
+  expandedBlocks.value = nextExpanded
+  completedItems.value = nextCompleted
+}
+
+watch(showModal, (newVal, oldVal) => {
+  if (newVal && !oldVal) {
+    rebuildGroupMaps(false)
+  }
 }, { immediate: true })
+
+// 弹窗打开期间调整推荐流程设置（如开关“合并采集物品”）导致分组变化时，同步重建映射并保留已勾选状态
+watch(itemGroups, () => {
+  if (showModal.value) {
+    rebuildGroupMaps(true)
+  }
+}, { flush: 'sync' })
 
 const getItemName = (itemInfo: ItemInfo) => {
   switch (itemLanguage.value) {

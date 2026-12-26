@@ -45,6 +45,10 @@ const getDb = async (): Promise<IDBPDatabase> => {
           db.createObjectStore(STORE_NAME)
         }
       },
+    }).catch((err) => {
+      // 首次打开失败时清空缓存的 Promise，避免整个会话期间无法重试
+      dbPromise = null
+      throw err
     })
   }
   return dbPromise

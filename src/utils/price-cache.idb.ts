@@ -22,6 +22,10 @@ const getDb = (): Promise<IDBPDatabase> => {
           db.createObjectStore(STORE_NAME)
         }
       },
+    }).catch((err) => {
+      // 打开失败时清空缓存的 Promise，避免整个会话期间无法重试
+      dbPromise = null
+      throw err
     })
   }
   return dbPromise
@@ -37,9 +41,13 @@ export interface PersistedPriceCache {
   histories: Record<number, ApiPriceHistoryInfo>
 }
 
-/** 从 IndexedDB 读取物品价格与历史缓存 */
-export const readPriceCacheFromIdb = async (): Promise<PersistedPriceCache | null> => {
-  if (!canUseIdb()) return null
+export type ReadPriceCacheResult =
+  | { ok: true; data: PersistedPriceCache }
+  | { ok: false; unavailable?: boolean }
+
+/** 从 IndexedDB 读取物品价格与历史缓存（区分“无缓存”与“读取失败”） */
+export const readPriceCacheFromIdb = async (): Promise<ReadPriceCacheResult> => {
+  if (!canUseIdb()) return { ok: false, unavailable: true }
   try {
     const db = await getDb()
     const [prices, histories] = await Promise.all([
@@ -47,21 +55,24 @@ export const readPriceCacheFromIdb = async (): Promise<PersistedPriceCache | nul
       db.get(STORE_NAME, KEY_HISTORIES) as Promise<Record<number, ApiPriceHistoryInfo> | undefined>,
     ])
     return {
-      prices: prices && typeof prices === 'object' ? prices : {},
-      histories: histories && typeof histories === 'object' ? histories : {},
+      ok: true,
+      data: {
+        prices: prices && typeof prices === 'object' ? prices : {},
+        histories: histories && typeof histories === 'object' ? histories : {},
+      },
     }
   } catch (err) {
     console.warn('[PriceCacheIDB] 读取价格缓存失败:', err)
-    return null
+    return { ok: false }
   }
 }
 
-/** 将物品价格与历史缓存异步写入 IndexedDB（不占用 localStorage 5MB 配额） */
+/** 将物品价格与历史缓存异步写入 IndexedDB（不占用 localStorage 5MB 配额），返回是否写入成功 */
 export const writePriceCacheToIdb = async (
   prices: Record<number, ItemPriceInfo>,
   histories: Record<number, ApiPriceHistoryInfo>,
-): Promise<void> => {
-  if (!canUseIdb()) return
+): Promise<boolean> => {
+  if (!canUseIdb()) return false
   try {
     const db = await getDb()
     const tx = db.transaction(STORE_NAME, 'readwrite')
@@ -70,7 +81,9 @@ export const writePriceCacheToIdb = async (
       tx.store.put(toPlainJson(histories), KEY_HISTORIES),
       tx.done,
     ])
+    return true
   } catch (err) {
     console.warn('[PriceCacheIDB] 写入价格缓存失败:', err)
+    return false
   }
 }
