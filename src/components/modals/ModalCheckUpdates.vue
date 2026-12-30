@@ -1,27 +1,25 @@
 <script setup lang="ts">
 import {
+  BrowserUpdatedRound,
+  RefreshRound,
+  SpeedRound,
+  SystemUpdateAltRound,
   UpdateSharp,
   VpnLockRound,
-  SystemUpdateAltRound,
-  BrowserUpdatedRound,
-  SpeedRound, RefreshRound
 } from '@vicons/material'
-import ModalPreferences from './ModalPreferences.vue'
-import type { ProcessStage, ProgressData } from 'env.electron'
+import { useAppModals } from '@/composables/useAppModals'
 import { useStore } from '@/store'
-import AppStatus from '@/variables/app-status'
-import { useDialog } from '@/tools/dialog'
-import { checkUrlLag } from '@/tools/web-request'
-import type { AppVersionJson } from '@/models'
-import { fixUserConfig, type UserConfigModel } from '@/models/config-user'
+import { useLocale } from '@/composables/useLocale'
+import { useDialog } from '@/composables/useDialog'
+import AppStatus from '@/constants/app'
 import { checkAppUpdates, checkElectronUpdates } from '@/tools'
-
-const t = inject<(message: string, args?: any) => string>('t')!
-// const isMobile = inject<Ref<boolean>>('isMobile') ?? ref(false)
-const userConfig = inject<Ref<UserConfigModel>>('userConfig')!
+import type { ProcessStage, ProgressData } from 'env.electron'
+import { checkUrlLag } from '@/tools/web-request'
+import type { AppVersionJson } from '@/types'
 
 const store = useStore()
-const { alertError, confirm } = useDialog(t)
+const { t } = useLocale()
+const { alertError, confirm } = useDialog()
 
 const showModal = defineModel<boolean>('show', { required: true })
 
@@ -33,8 +31,8 @@ onMounted(() => {
       ver: 'v3'
     })
   }
-  useCustomProxy.value = userConfig.value.use_custom_proxy
-  customProxyUrl.value = userConfig.value.custom_proxy_url
+  useCustomProxy.value = store.userConfig.use_custom_proxy
+  customProxyUrl.value = store.userConfig.custom_proxy_url
 })
 const onLoad = async () => {
   if (window.electronAPI?.clientVersion) {
@@ -265,10 +263,9 @@ const getProxyPingStyle = (proxy: string) => {
 }
 
 const saveUpdateSettings = () => {
-  const newConfig = fixUserConfig(store.userConfig)
-  newConfig.use_custom_proxy = useCustomProxy.value
-  newConfig.custom_proxy_url = customProxyUrl.value
-  store.setUserConfig(newConfig)
+  store.userConfig.use_custom_proxy = useCustomProxy.value
+  store.userConfig.custom_proxy_url = customProxyUrl.value
+  store.updateUserConfig()
 }
 const handleDownloadWebPack = async () => {
   if (!window.electronAPI?.downloadUpdatePack) {
@@ -287,17 +284,27 @@ const handleDownloadWebPack = async () => {
   saveUpdateSettings()
   let url = versionContent.value?.dlink_hqhelper
   if (!url) {
+    updateTip.updating_hqhelper = false
     await alertError('Update link not given. Server might be undergoing maintenance...')
   } else if (!latestHqHelperVersion.value) {
+    updateTip.updating_hqhelper = false
     await alertError('latestHqHelperVersion not given, Please retry later.')
   } else if (versionContent.value?.maintenance_webpack) {
+    updateTip.updating_hqhelper = false
     await alertError(t('update.message.server_under_maintenance') + '\n' + t('common.message.please_wait_for_a_while'))
   } else {
     url = url.replace('~PROXY', proxy.value)
     url = url.replace('~VERSION', latestHqHelperVersion.value)
-    const err = await window.electronAPI.downloadUpdatePack(url)
-    if (err) {
-      await alertError(t('update.message.download_update_pack_failed_with_error', err))
+    try {
+      const err = await window.electronAPI.downloadUpdatePack(url)
+      if (err) {
+        updateTip.updating_hqhelper = false
+        await alertError(t('update.message.download_update_pack_failed_with_error', err))
+        updateTip.titleText = ''
+      }
+    } catch (e: any) {
+      updateTip.updating_hqhelper = false
+      await alertError(t('update.message.download_update_pack_failed_with_error', e?.message || String(e)))
       updateTip.titleText = ''
     }
   }
@@ -308,6 +315,8 @@ const getClientDownloadLink = async () => {
     const platform = await window.electronAPI.clientPlatform
     if (platform === 'darwin') {
       url = versionContent.value?.dlink_electron_mac
+    } else if (platform === 'linux') {
+      url = versionContent.value?.dlink_electron_linux
     } else {
       url = versionContent.value?.dlink_electron
     }
@@ -317,10 +326,8 @@ const getClientDownloadLink = async () => {
   return url
 }
 const handleDownloadElectronPack = async () => {
-  if (userConfig.value.update_client_builtin) {
-    if (!window.electronAPI?.downloadAndOpen) {
-      await alertError('function downloadAndOpen is not defined.\nPlease check the client version (v6+ is required).'); return
-    }
+  // 默认使用内置更新功能下载并打开客户端安装包；极旧版本客户端缺失该接口时降级为浏览器下载
+  if (window.electronAPI?.downloadAndOpen) {
     if (!await confirm(
       t('update.alert_text.text_8')
       + '\n' + t('update.alert_text.text_9')
@@ -334,17 +341,29 @@ const handleDownloadElectronPack = async () => {
     saveUpdateSettings()
     let url = await getClientDownloadLink()
     if (!url) {
+      updateTip.updating_electron = false
       await alertError('Update link not given. Server might be undergoing maintenance...')
     } else if (!latestElectronVersion.value) {
+      updateTip.updating_electron = false
       await alertError('latestElectronVersion not given, Please retry later.')
     } else if (versionContent.value?.maintenance_client) {
+      updateTip.updating_electron = false
       await alertError(t('update.message.server_under_maintenance') + '\n' + t('common.message.please_wait_for_a_while'))
     } else {
       url = url.replace('~PROXY', proxy.value)
       url = url.replace('~VERSION', latestElectronVersion.value)
-      const err = await window.electronAPI.downloadAndOpen(url, t('update.file_name.client_updater') + '.exe')
-      if (err) {
-        await alertError(t('update.message.download_client_pack_failed_with_error', err))
+      const platform = window.electronAPI.clientPlatform ? await window.electronAPI.clientPlatform : 'win32'
+      const ext = platform === 'darwin' ? '.dmg' : (platform === 'linux' ? '.deb' : '.exe')
+      try {
+        const err = await window.electronAPI.downloadAndOpen(url, t('update.file_name.client_updater') + ext)
+        if (err) {
+          updateTip.updating_electron = false
+          await alertError(t('update.message.download_client_pack_failed_with_error', err))
+          updateTip.titleText = ''
+        }
+      } catch (e: any) {
+        updateTip.updating_electron = false
+        await alertError(t('update.message.download_client_pack_failed_with_error', e?.message || String(e)))
         updateTip.titleText = ''
       }
     }
@@ -374,9 +393,9 @@ const handleDownloadElectronPack = async () => {
   }
 }
 
-const showPreferencesModal = ref(false)
+const { displayPreferencesModal } = useAppModals()
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'update', appShowFp: true })
 }
 </script>
 
@@ -394,10 +413,12 @@ const handleSettingButtonClick = () => {
       <FoldableCard class="card proxy" card-key="modal-cu-proxy" card-size="small" disable-glass show-card-border>
         <template #header>
           <div class="card-title">
-            <n-icon><VpnLockRound /></n-icon>
-            <span class="title">{{ t('update.proxy.title') }}</span>
-            <div class="card-title-actions font-small">
-              <a href="javascript:void(0)" @click="handleShowProxySiteStatus">[{{ t('update.text.proxy_status_view') }}]</a>
+            <div class="card-title">
+              <n-icon><VpnLockRound /></n-icon>
+              <span class="title">{{ t('update.proxy.title') }}</span>
+              <div class="card-title__actions text-app-xs">
+                <a href="javascript:void(0)" @click="handleShowProxySiteStatus">[{{ t('update.text.proxy_status_view') }}]</a>
+              </div>
             </div>
           </div>
         </template>
@@ -545,12 +566,6 @@ const handleSettingButtonClick = () => {
         {{ updateTip.titleText }}
       </n-alert>
     </div>
-
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="update"
-      app-show-fp
-    />
   </MyModal>
 </template>
 

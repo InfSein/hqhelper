@@ -1,45 +1,26 @@
 <script setup lang="ts">
-import { 
-  AllInclusiveSharp, CopyAllOutlined
+import {
+  AllInclusiveSharp,
+  CopyAllOutlined,
 } from '@vicons/material'
-import CraftRecommProcess from '../custom/general/CraftRecommProcess.vue'
-import ModalPreferences from './ModalPreferences.vue'
-import { type UserConfigModel } from '@/models/config-user'
-import { type FuncConfigModel } from '@/models/config-func'
-import { type ItemInfo } from '@/tools/item'
+import CraftRecommProcess from '@/components/craft/CraftRecommProcess.vue'
+import { useLocale } from '@/composables/useLocale'
+import useConfig from '@/composables/useConfig'
+import { useAppModals } from '@/composables/useAppModals'
 import { CopyToClipboard } from '@/tools'
-import { useFufuCal } from '@/tools/use-fufu-cal'
-import UseConfig from '@/tools/use-config'
+import type { ItemInfo } from '@/types/item'
+import { useAppCore } from '@/composables/useAppCore'
 
-const t = inject<(message: string, args?: any) => string>('t')!
-// const isMobile = inject<Ref<boolean>>('isMobile') ?? ref(false)
-const userConfig = inject<Ref<UserConfigModel>>('userConfig')!
-const funcConfig = inject<Ref<FuncConfigModel>>('funcConfig')!
-// const appForceUpdate = inject<() => {}>('appForceUpdate') ?? (() => {})
-
+const { t } = useLocale()
+const { itemLanguage } = useConfig()
+const { displayPreferencesModal } = useAppModals()
 const NAIVE_UI_MESSAGE = useMessage()
-const { calRecommProcessGroups } = useFufuCal(userConfig, funcConfig, t)
-const {
-  itemLanguage,
-} = UseConfig(userConfig, funcConfig)
-  
+const { calRecommProcessGroups } = useAppCore()
+
 const showModal = defineModel<boolean>('show', { required: true })
 const expandedBlocks = ref<Record<number, string[]>>({})
 /** (groupId, (itemId, checked)) */
 const completedItems = ref<Record<number, Record<number, boolean>>>({})
-
-watch(showModal, async(newVal, oldVal) => {
-  if (newVal && !oldVal) {
-    expandedBlocks.value = {}; completedItems.value = {}
-    for (let i = 0; i < itemGroups.value.length; i++) {
-      expandedBlocks.value[i] = ['1']
-      completedItems.value[i] = {}
-      itemGroups.value[i].items.forEach(item => {
-        completedItems.value[i][item.id] = false
-      })
-    }
-  }
-})
 
 interface RecommendedProcessesProps {
   craftTargets: ItemInfo[],
@@ -59,12 +40,44 @@ const itemGroups = computed(() => {
     props.lv2Items,
     props.lv3Items,
     props.lvBaseItems,
-    funcConfig.value.processes_craftable_item_sortby,
-    funcConfig.value.processes_merge_gatherings,
-    userConfig.value.language_ui,
-    t
   )
 })
+
+const rebuildGroupMaps = (preserveChecked: boolean) => {
+  const checkedItemIds = new Set<number>()
+  if (preserveChecked) {
+    for (const groupMap of Object.values(completedItems.value)) {
+      if (!groupMap) continue
+      for (const [idStr, checked] of Object.entries(groupMap)) {
+        if (checked) checkedItemIds.add(Number(idStr))
+      }
+    }
+  }
+  const nextExpanded: Record<number, string[]> = {}
+  const nextCompleted: Record<number, Record<number, boolean>> = {}
+  for (let i = 0; i < itemGroups.value.length; i++) {
+    nextExpanded[i] = ['1']
+    nextCompleted[i] = {}
+    itemGroups.value[i].items.forEach(item => {
+      nextCompleted[i][item.id] = checkedItemIds.has(item.id)
+    })
+  }
+  expandedBlocks.value = nextExpanded
+  completedItems.value = nextCompleted
+}
+
+watch(showModal, (newVal, oldVal) => {
+  if (newVal && !oldVal) {
+    rebuildGroupMaps(false)
+  }
+}, { immediate: true })
+
+// 弹窗打开期间调整推荐流程设置（如开关“合并采集物品”）导致分组变化时，同步重建映射并保留已勾选状态
+watch(itemGroups, () => {
+  if (showModal.value) {
+    rebuildGroupMaps(true)
+  }
+}, { flush: 'sync' })
 
 const getItemName = (itemInfo: ItemInfo) => {
   switch (itemLanguage.value) {
@@ -109,9 +122,8 @@ const handleCopyProcesses = () => {
   handleCopy(text)
 }
 
-const showPreferencesModal = ref(false)
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'recomm_process', appShowFp: true })
 }
 </script>
 
@@ -128,7 +140,7 @@ const handleSettingButtonClick = () => {
       <div class="card-title select-none">
         <n-icon><AllInclusiveSharp /></n-icon>
         <span class="title">{{ t('common.appfunc.recomm_process') }}</span>
-        <div class="card-title-actions">
+        <div class="card-title__actions">
           <a href="javascript:void(0);" @click="handleCollapseOrUncollapseAllBlocks">[{{ isBlocksAllCollapsed() ? t('common.expand_all') : t('common.fold_all') }}]</a>
         </div>
       </div>
@@ -143,7 +155,7 @@ const handleSettingButtonClick = () => {
     />
 
     <template #action>
-      <div class="modal-submit-container">
+      <div class="app-modal-footer">
         <n-button type="info" size="large" @click="handleCopyProcesses">
           <template #icon>
             <n-icon><CopyAllOutlined /></n-icon>
@@ -152,12 +164,6 @@ const handleSettingButtonClick = () => {
         </n-button>
       </div>
     </template>
-    
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="recomm_process"
-      app-show-fp
-    />
   </MyModal>
 </template>
 
@@ -210,7 +216,7 @@ const handleSettingButtonClick = () => {
         display: flex;
         flex-wrap: wrap;
         margin-left: 1em;
-        font-size: calc(var(--n-font-size) - 2px);
+        font-size: var(--app-font-size-xs);
       }
     }
   }

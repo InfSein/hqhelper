@@ -1,25 +1,27 @@
 <script setup lang="ts">
-import { 
-  TableViewOutlined
+import {
+  TableViewOutlined,
 } from '@vicons/material'
-import ModalRecommProcesses from './ModalRecommProcesses.vue'
-import ModalPreferences from './ModalPreferences.vue'
-import { type UserConfigModel } from '@/models/config-user'
-import { type FuncConfigModel } from '@/models/config-func'
-import { type ItemInfo } from '@/tools/item'
-import { useFufuCal } from '@/tools/use-fufu-cal'
-import CraftStatementsPro from '../custom/general/CraftStatementsPro.vue'
+import CraftStatementsPro from '@/components/craft/CraftStatementsPro.vue'
+import { useStore } from '@/store'
+import { useLocale } from '@/composables/useLocale'
+import { useResponsive } from '@/composables/useResponsive'
+import { useAppModals } from '@/composables/useAppModals'
+import { useLazyMount } from '@/composables/useLazyMount'
+import type { ItemInfo } from '@/types/item'
+import { useAppCore } from '@/composables/useAppCore'
 
-const t = inject<(message: string, args?: any) => string>('t')!
-const isMobile = inject<Ref<boolean>>('isMobile') ?? ref(false)
-const userConfig = inject<Ref<UserConfigModel>>('userConfig')!
-const funcConfig = inject<Ref<FuncConfigModel>>('funcConfig')!
-// const appForceUpdate = inject<() => {}>('appForceUpdate') ?? (() => {})
+const ModalRecommProcesses = defineAsyncComponent(() => import('./ModalRecommProcesses.vue'))
 
-const { getProStatementData, calRecommProcessData } = useFufuCal(userConfig, funcConfig, t)
+const store = useStore()
+const { t } = useLocale()
+const { isMobile } = useResponsive()
+const { displayPreferencesModal } = useAppModals()
+const { getProStatementData, calRecommProcessData } = useAppCore()
 
 const showModal = defineModel<boolean>('show', { required: true })
 const showRecommendedProcessesModal = ref(false)
+const mountedRecommendedProcessesModal = useLazyMount(showRecommendedProcessesModal)
 const proStatementInstace = ref<InstanceType<typeof CraftStatementsPro>>()
 
 interface ModalProStatementsProps {
@@ -27,11 +29,39 @@ interface ModalProStatementsProps {
 }
 const props = defineProps<ModalProStatementsProps>()
 
+let hasOnLoadRun = false
+let pendingInventorySync = false
+
+const syncInventoryIfEnabled = () => {
+  if (store.funcConfig.inventory_statement_enable_sync || store.funcConfig.inventory_use_plugin_data) {
+    if (proStatementInstace?.value?.setPreparedItemsByInventory) {
+      proStatementInstace.value.setPreparedItemsByInventory()
+    } else {
+      console.error('proStatementInstace not found')
+    }
+  }
+}
+
 const onLoad = async () => {
   itemsPrepared.value.craftTarget = fixMap(itemsPrepared.value.craftTarget, proStatementData.value.targetItems)
   itemsPrepared.value.materialsLv1 = fixMap(itemsPrepared.value.materialsLv1, proStatementData.value.lv1Items)
   itemsPrepared.value.materialsLvBase = fixMap(itemsPrepared.value.materialsLvBase, proStatementData.value.baseItems)
+  hasOnLoadRun = true
+  // 懒挂载首次打开时，子组件 CraftStatementsPro 可能先于 MyModal 触发 @loaded；待初始化完 itemsPrepared 后补跑库存同步
+  if (pendingInventorySync) {
+    pendingInventorySync = false
+    await nextTick()
+    if (!showModal.value) return
+    syncInventoryIfEnabled()
+  }
 }
+
+watch(showModal, (visible) => {
+  if (!visible) {
+    hasOnLoadRun = false
+    pendingInventorySync = false
+  }
+})
 
 /** 记录已经准备了的物品 */
 const itemsPrepared = ref({
@@ -57,8 +87,27 @@ const proStatementData = computed(() => {
   return getProStatementData(props.craftTargets, itemsPrepared.value)
 })
 
+let lastRecommProcessData = {
+  craftTargets: [] as ItemInfo[],
+  lv1Items: [] as ItemInfo[],
+  lv2Items: [] as ItemInfo[],
+  lv3Items: [] as ItemInfo[],
+  lvBaseItems: [] as ItemInfo[],
+}
 const recommProcessData = computed(() => {
-  return calRecommProcessData(proStatementData.value.targetItemsForCal, proStatementData.value.lv1ItemsForCal, proStatementData.value.baseItemsForCal)
+  // 关闭时保留上次结果，避免关闭过渡动画期间内容被瞬间清空
+  if (!showRecommendedProcessesModal.value) {
+    return lastRecommProcessData
+  }
+  const pro = proStatementData.value
+  lastRecommProcessData = calRecommProcessData(
+    pro.targetItemsForCal,
+    pro.lv1ItemsForCal,
+    pro.baseItemsForCal,
+    pro.lv2ItemsForCal,
+    pro.lv3ItemsForCal,
+  )
+  return lastRecommProcessData
 })
 
 const handleResetPreparedItems = () => {
@@ -70,19 +119,33 @@ const handleShowRecommendedProcesses = () => {
   showRecommendedProcessesModal.value = true
 }
 
-const handleStatementLoaded = () => {
-  if (funcConfig.value.inventory_statement_enable_sync) {
-    if (proStatementInstace?.value?.setPreparedItemsByInventory) {
-      proStatementInstace.value.setPreparedItemsByInventory()
-    } else {
-      console.error('proStatementInstace not found')
-    }
+import { onInventoryChange, offInventoryChange } from '@/composables/useInventoryPlugin'
+
+const handleInventoryChange = (changedItemIds: number[]) => {
+  if (!showModal.value) return
+  if (store.userConfig.receive_third_party_data && store.funcConfig.inventory_use_plugin_data) {
+    proStatementInstace.value?.applyInventoryChanges(changedItemIds)
   }
 }
 
-const showPreferencesModal = ref(false)
+onMounted(() => {
+  onInventoryChange(handleInventoryChange)
+})
+
+onBeforeUnmount(() => {
+  offInventoryChange(handleInventoryChange)
+})
+
+const handleStatementLoaded = () => {
+  if (!hasOnLoadRun) {
+    pendingInventorySync = true
+    return
+  }
+  syncInventoryIfEnabled()
+}
+
 const handleSettingButtonClick = () => {
-  showPreferencesModal.value = true
+  displayPreferencesModal({ settingGroup: 'craft_statement', appShowFp: true })
 }
 </script>
 
@@ -102,10 +165,10 @@ const handleSettingButtonClick = () => {
         <span class="title">
           {{ t('common.appfunc.craft_statement') }}
         </span>
-        <span class="card-title-extra">
+        <span class="card-title__extra">
           <n-tag type="info" size="small" round>PRO</n-tag>
         </span>
-        <div class="card-title-actions">
+        <div class="card-title__actions">
           <a href="javascript:void(0);" @click="handleResetPreparedItems">[{{ t('statement.text.reset_prepared') }}]</a>
           <a href="javascript:void(0);" @click="handleShowRecommendedProcesses">[{{ t('common.appfunc.recomm_process') }}]</a>
         </div>
@@ -123,42 +186,17 @@ const handleSettingButtonClick = () => {
     />
 
     <ModalRecommProcesses
+      v-if="mountedRecommendedProcessesModal"
       v-model:show="showRecommendedProcessesModal"
       v-bind="recommProcessData"
-    />
-    <ModalPreferences
-      v-model:show="showPreferencesModal"
-      setting-group="craft_statement"
-      app-show-fp
     />
   </MyModal>
 </template>
 
 <style scoped>
-/* All */
-.wrapper {
-  user-select: text;
-}
-.wrapper.desktop {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.group .container {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  height: 100%;
-  user-select: text;
-}
-
-/* Desktop */
-@media screen and (min-width: 768px) {
-}
-
 /* Mobile */
 @media screen and (max-width: 767px) {
-  .card-title-actions {
+  .card-title__actions {
     flex-basis: 100%;
   }
 }
