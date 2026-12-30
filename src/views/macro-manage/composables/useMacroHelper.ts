@@ -1,4 +1,5 @@
 import { XivCraftActions, type XivCraftAction } from '@/assets/data'
+import { MACRO_MAX_LINES } from '@/constants/game'
 import {
   type CraftMacroRow,
   type RecordedCraftMacro,
@@ -71,7 +72,8 @@ const useMacroHelper = () => {
   const exportCraftMacroText = (_actions: XivCraftAction[]) => {
     const actions = deepCopy(_actions)
 
-    let threshold = 15, pushLines = 14
+    let threshold = MACRO_MAX_LINES
+    let pushLines = MACRO_MAX_LINES - 1
     if (store.funcConfig.cmacro_use_macrolock) {
       threshold--; pushLines--
     }
@@ -117,7 +119,7 @@ const useMacroHelper = () => {
         })
 
         if (column.length !== threshold) {
-          if (column.length < pushLines) {
+          if (index === columns.length - 1) {
             macro[`macro_${lang}`] += cmacro_end_tipper_content + linebreak
           } else {
             macro[`macro_${lang}`] += cmacro_transition_tipper_content.replace('~INDEX', `${index + 1}`) + linebreak

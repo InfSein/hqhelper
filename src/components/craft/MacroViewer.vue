@@ -3,6 +3,7 @@ import {
   CopyAllOutlined,
 } from '@vicons/material'
 import { useLocale } from '@/composables/useLocale'
+import { MACRO_MAX_LINES } from '@/constants/game'
 import { CopyToClipboard } from '@/tools'
 
 const { t } = useLocale()
@@ -22,13 +23,20 @@ const selectedGroupIndex = ref(0)
 
 const macroGroups = computed(() => {
   const macroGroups = []
-  for (let i = 0; i < props.macroLines.length; i += 15) {
-    macroGroups.push(props.macroLines.slice(i, i + 15))
+  for (let i = 0; i < props.macroLines.length; i += MACRO_MAX_LINES) {
+    macroGroups.push(props.macroLines.slice(i, i + MACRO_MAX_LINES))
   }
   if (!macroGroups.length) {
     macroGroups.push([])
   }
   return macroGroups
+})
+
+// 宏分组数量减少时，避免当前选中索引越界
+watch(() => macroGroups.value.length, (len) => {
+  if (selectedGroupIndex.value >= len) {
+    selectedGroupIndex.value = Math.max(0, len - 1)
+  }
 })
 
 const handleCopy = async (text: string) => {
@@ -98,7 +106,7 @@ const handleCopy = async (text: string) => {
           v-for="(line, lineIndex) in group"
           :key="`${groupIndex}-macro-line-${lineIndex}`"
         >
-          <div class="w-5 text-right select-none text-gray-500">{{ lineIndex + 1 }}</div>
+          <div class="w-5 text-right select-none text-gray-500 shrink-0">{{ lineIndex + 1 }}</div>
           <div class="flex flex-nowrap" :style="contentExtraStyle">{{ line }}</div>
         </div>
       </div>

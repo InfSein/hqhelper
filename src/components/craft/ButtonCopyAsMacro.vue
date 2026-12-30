@@ -5,6 +5,7 @@ import {
 import useConfig from '@/composables/useConfig'
 import { useLocale } from '@/composables/useLocale'
 import { useAppModals } from '@/composables/useAppModals'
+import { MACRO_MAX_LINES } from '@/constants/game'
 import type { ItemInfo } from '@/types/item'
 import type { MacroGenerateMode } from '@/types/config/func'
 
@@ -37,8 +38,7 @@ const macroMap = computed(() : Record<MacroGenerateMode, string> => {
     multiLine: ''
   }
   const totalItems = props.items.filter(item => item.amount).length
-  const maxLines = 15
-  const itemsPerLine = Math.ceil(totalItems / maxLines)
+  const itemsPerLine = Math.ceil(totalItems / MACRO_MAX_LINES)
 
   let currentLine: string[] = []
   let itemCount = 0

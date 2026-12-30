@@ -9,6 +9,7 @@ import useConfig from '@/composables/useConfig'
 import { useAppModals } from '@/composables/useAppModals'
 import { useResponsive } from '@/composables/useResponsive'
 import { XivUnpackedTradeMap } from '@/assets/data'
+import { MACRO_MAX_LINES } from '@/constants/game'
 import { getItemInfo } from '@/tools/item'
 import type { ItemInfo } from '@/types/item'
 import type { MacroGenerateMode } from '@/types/config/func'
@@ -73,11 +74,31 @@ const getItemAmount = (amount: number) => {
 const macroMap = computed(() : Record<MacroGenerateMode, string> => {
   const result: Record<MacroGenerateMode, string> = {
     singleLine: '',
-    multiLine: ''
+    multiLine: '',
   }
 
-  for (const _tomeScriptID in props.items) {
-    const tomeScriptID = Number(_tomeScriptID)
+  const groups = Object.entries(props.items).map(([_tomeScriptID, items]) => ({
+    tomeScriptID: Number(_tomeScriptID),
+    items: items.filter(item => item.amount),
+  }))
+
+  // 动态计算每行最多放几个素材，确保多行宏总行数不超过游戏单宏上限
+  const maxGroupItemCount = groups.reduce((max, group) => Math.max(max, group.items.length), 0)
+  let itemsPerLine = 1
+  if (groups.length < MACRO_MAX_LINES) {
+    while (itemsPerLine < maxGroupItemCount) {
+      const totalLines = groups.reduce(
+        (sum, group) => sum + 1 + Math.ceil(group.items.length / itemsPerLine),
+        0,
+      )
+      if (totalLines <= MACRO_MAX_LINES) break
+      itemsPerLine++
+    }
+  } else {
+    itemsPerLine = Math.max(1, maxGroupItemCount)
+  }
+
+  groups.forEach(({ tomeScriptID, items }) => {
     let tomeScriptName = getItemName(getItemInfo(tomeScriptID))
 
     // Group Title
@@ -88,20 +109,28 @@ const macroMap = computed(() : Record<MacroGenerateMode, string> => {
     result.singleLine += `[${tomeScriptName}x${tomeScripts.value[tomeScriptID]}] `
 
     const slItems : string[] = []
-    const mlItems : string[] = []
-    props.items[tomeScriptID].forEach(item => {
-      if (item.amount) {
-        let itemName = getItemName(item)
-        mlItems.push(`・${itemName} x${item.amount}`)
-        if (itemLanguage.value === 'en') {
-          itemName = `"${itemName}"`
-        }
-        slItems.push(`${itemName}x${item.amount}`)
+    const mlLines : string[] = []
+    let currentLine : string[] = []
+
+    items.forEach(item => {
+      let itemName = getItemName(item)
+      currentLine.push(`${itemName} x${item.amount}`)
+      if (currentLine.length >= itemsPerLine) {
+        mlLines.push('・' + currentLine.join(', '))
+        currentLine = []
       }
+      if (itemLanguage.value === 'en') {
+        itemName = `"${itemName}"`
+      }
+      slItems.push(`${itemName}x${item.amount}`)
     })
+    if (currentLine.length) {
+      mlLines.push('・' + currentLine.join(', '))
+    }
+
     result.singleLine += slItems.join(', ') + '; '
-    result.multiLine += mlItems.join('\r\n') + '\r\n'
-  }
+    result.multiLine += mlLines.join('\r\n') + '\r\n'
+  })
 
   result.multiLine = result.multiLine.trim()
   return result
